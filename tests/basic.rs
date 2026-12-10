@@ -96,7 +96,7 @@ fn seeds_match_source_inputs() {
     let sources = sources::load("src/sources.yaml").unwrap();
     let phone_sources: Vec<_> = sources
         .iter()
-        .filter(|s| sources::matches(s, &[seed.kind.clone()]))
+        .filter(|s| sources::matches(s, std::slice::from_ref(&seed.kind)))
         .collect();
     assert!(phone_sources.len() > 10);
 }

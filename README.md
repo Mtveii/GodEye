@@ -43,7 +43,9 @@ cargo run --release
 - Graceful shutdown по SIGINT/SIGTERM.
 - Конфигурация проверяется при старте; некорректные значения не допускают запуск.
 - `.gitignore` исключает `.env`, `target/`, логи; `.env.example`, `Cargo.lock` и `src/sources.yaml` остаются под версионным контролем.
-- Docker: `docker compose up -d --build`; CI: `.github/workflows/ci.yml` (fmt, clippy, test).
+- Docker: `docker compose up -d --build`.
+- CI (`.github/workflows/ci.yml`): отдельные job'ы `check-fontconfig`, `lint`, `test`, `build`, `docker`; везде ставятся `libfontconfig1-dev` и `pkg-config`, потому что `plotters` → `font-kit` → `yeslogic-fontconfig-sys` требует системный `fontconfig.pc`.
+- Тест `tests/system_deps.rs` ловит отсутствие fontconfig до сборки и дополнительно проверяет, что PNG-граф реально рендерится с системными шрифтами. Локально: `sudo apt-get install -y libfontconfig1-dev pkg-config`.
 
 ## Разработка
 

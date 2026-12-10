@@ -173,3 +173,10 @@ GodEye/
 - Создан и проверен `.gitignore`: `.env`, `target/`, `*.log` игнорируются; `.env.example`, `Cargo.lock`, `src/sources.yaml` остаются отслеживаемыми. Проверено через `git check-ignore` во временном репозитории.
 - Сканирование исходников на захардкоженные токены: ничего не найдено. Реестр содержит 402 источника.
 - Итог проверок: `cargo fmt --check`, `cargo clippy -- -D warnings`, 13/13 тестов, `cargo run -- --check`.
+
+## 5. CI и системные зависимости (выполнено)
+
+- В CI добавлены job'ы `check-fontconfig`, `lint`, `test`, `build`, `docker`; в каждый job, где компилируется Rust, установлены `libfontconfig1-dev` и `pkg-config` — это устраняет падение `yeslogic-fontconfig-sys v6.0.2` (`Package 'fontconfig' not found`).
+- Добавлен `tests/system_deps.rs`: тест `fontconfig_is_available_for_plotters` проверяет `pkg-config --exists fontconfig` и даёт понятное сообщение с командой установки; тест `graph_renders_with_system_fonts` проверяет, что рендер PNG с системными шрифтами не падает.
+- `cargo clippy --all-targets --locked -- -D warnings` выявил и исправлен лишний clone в `tests/basic.rs`.
+- Проверки: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked --all-targets` (13 + 2 теста), валидация YAML CI.
