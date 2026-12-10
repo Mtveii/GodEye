@@ -71,18 +71,20 @@ pub struct Report {
     pub candidates: Vec<Candidate>,
     pub sources_checked: Vec<String>,
     pub sources_skipped: HashMap<String, String>,
+    pub level: u8,
     pub generated_at: String,
     pub warnings: Vec<String>,
 }
 
 impl Report {
-    pub fn new(seeds: Vec<Seed>) -> Self {
+    pub fn new(seeds: Vec<Seed>, level: u8) -> Self {
         Self {
             seeds,
             findings: Vec::new(),
             candidates: Vec::new(),
             sources_checked: Vec::new(),
             sources_skipped: HashMap::new(),
+            level,
             generated_at: Utc::now().to_rfc3339(),
             warnings: Vec::new(),
         }

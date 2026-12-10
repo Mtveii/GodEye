@@ -27,11 +27,14 @@ fn fontconfig_is_available_for_plotters() {
 
 #[test]
 fn graph_renders_with_system_fonts() {
-    let report = Report::new(vec![Seed {
-        kind: "name".to_string(),
-        value: "Тест Тестов".to_string(),
-        normalized: "тест тестов".to_string(),
-    }]);
+    let report = Report::new(
+        vec![Seed {
+            kind: "name".to_string(),
+            value: "Тест Тестов".to_string(),
+            normalized: "тест тестов".to_string(),
+        }],
+        2,
+    );
     let bytes = godeye::report::graph_png(&report, &report.candidates)
         .expect("рендер графа не должен падать");
     assert!(bytes.starts_with(&[0x89, b'P', b'N', b'G']));

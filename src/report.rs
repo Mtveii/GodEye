@@ -17,7 +17,11 @@ pub fn markdown(report: &Report) -> String {
             .collect::<Vec<_>>()
             .join(", "),
     );
-    out.push_str(&format!("\n\nНаходок: {}\n\n", report.findings.len()));
+    out.push_str(&format!(
+        "\n\nУровень поиска: {} | Находок: {}\n\n",
+        report.level,
+        report.findings.len()
+    ));
 
     out.push_str("## Все находки\n");
     if report.findings.is_empty() {
@@ -54,6 +58,88 @@ pub fn markdown(report: &Report) -> String {
             }
             for account in &candidate.accounts {
                 out.push_str(&format!("- {} {}\n", account.platform, account.url));
+            }
+        }
+    }
+    out
+}
+
+pub fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+pub fn telegram_html(report: &Report) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "<b>GodEye</b> | уровень {} | находок: {}\n",
+        report.level,
+        report.findings.len()
+    ));
+    out.push_str(&format!(
+        "Сиды: {}\n\n",
+        escape_html(
+            &report
+                .seeds
+                .iter()
+                .map(|seed| format!("{} {}", seed.kind, seed.value))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    ));
+    out.push_str("<b>Найденное:</b>\n");
+    if report.findings.is_empty() {
+        out.push_str("По открытым источникам ничего не найдено.\n");
+    }
+    for finding in &report.findings {
+        let label = if finding.platform.is_empty() {
+            &finding.source_id
+        } else {
+            &finding.platform
+        };
+        let mut text = label.clone();
+        if !finding.snippet.is_empty() {
+            let snippet: String = finding.snippet.chars().take(140).collect();
+            text.push_str(": ");
+            text.push_str(&snippet);
+        }
+        let safe = escape_html(&text);
+        if finding.url.is_empty() {
+            out.push_str(&format!("- {} ({:.2})\n", safe, finding.confidence));
+        } else {
+            out.push_str(&format!(
+                "- <a href=\"{}\">{}</a> ({:.2})\n",
+                escape_html(&finding.url),
+                safe,
+                finding.confidence
+            ));
+        }
+    }
+    if !report.candidates.is_empty() {
+        out.push_str("\n<b>Связанные профили:</b>\n");
+        for candidate in &report.candidates {
+            out.push_str(&format!(
+                "\n<b>Профиль {}</b> — уверенность {:.2}\n",
+                candidate.id, candidate.confidence
+            ));
+            for account in &candidate.accounts {
+                let label = if account.platform.is_empty() {
+                    &account.source_id
+                } else {
+                    &account.platform
+                };
+                if account.url.is_empty() {
+                    out.push_str(&format!("- {}\n", escape_html(label)));
+                } else {
+                    out.push_str(&format!(
+                        "- <a href=\"{}\">{}</a>\n",
+                        escape_html(&account.url),
+                        escape_html(label)
+                    ));
+                }
             }
         }
     }

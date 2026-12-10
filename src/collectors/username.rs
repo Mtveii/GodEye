@@ -131,6 +131,27 @@ const SITES: &[(&str, &str)] = &[
     ("Stack Exchange", "https://stackexchange.com/users/{}"),
 ];
 
+const TRUSTED: &[&str] = &[
+    "GitHub",
+    "GitLab",
+    "X",
+    "Instagram",
+    "VK",
+    "Telegram",
+    "YouTube",
+    "LinkedIn",
+    "Steam",
+    "Reddit",
+    "Twitch",
+    "SoundCloud",
+    "Medium",
+    "ORCID",
+    "Google Scholar",
+    "Kaggle",
+    "HackerOne",
+    "Stack Exchange",
+];
+
 async fn exists_fast(client: &Client, url: &str, name: &str) -> bool {
     match client.get(url).timeout(Duration::from_secs(6)).send().await {
         Ok(response) if response.status().is_success() => match response.text().await {
@@ -177,7 +198,7 @@ pub async fn run(
                         .with_url(&url, &format!("{} profile", platform));
                     finding.platform = platform.to_string();
                     finding.query = name;
-                    finding.confidence = 0.85;
+                    finding.confidence = if TRUSTED.contains(platform) { 0.9 } else { 0.6 };
                     Some(finding)
                 } else {
                     None

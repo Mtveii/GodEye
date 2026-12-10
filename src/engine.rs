@@ -10,7 +10,16 @@ use crate::{
     models::{Finding, Report, Seed},
     normalize,
     sources::{self, SourceSpec},
+    verifier,
 };
+
+pub fn min_confidence(level: u8) -> f64 {
+    match level {
+        1 => 0.75,
+        2 => 0.35,
+        _ => 0.05,
+    }
+}
 
 pub async fn scan(
     cfg: &Config,
@@ -18,9 +27,10 @@ pub async fn scan(
     source_list: Vec<SourceSpec>,
     seeds: Vec<Seed>,
     reference: Option<Vec<u8>>,
+    level: u8,
 ) -> Report {
     let kinds: Vec<String> = seeds.iter().map(|s| s.kind.clone()).collect();
-    let mut report = Report::new(seeds.clone());
+    let mut report = Report::new(seeds.clone(), level);
     let mut available: Vec<SourceSpec> = Vec::new();
     let mut grouped: HashMap<String, Vec<SourceSpec>> = HashMap::new();
     for source in source_list {
@@ -62,7 +72,7 @@ pub async fn scan(
     }
     report
         .findings
-        .extend(collectors::registry::run(&client, &cfg, &available, &seeds).await);
+        .extend(collectors::registry::run(&client, &cfg, &available, &seeds, level).await);
 
     if cfg.face_match_enabled {
         match reference.as_deref() {
@@ -106,6 +116,18 @@ pub async fn scan(
         }
     }
 
+    let (verified, dropped) = verifier::verify(&client, &cfg, report.findings).await;
+    report.findings = verified;
+    if dropped > 0 {
+        report.warnings.push(format!(
+            "Отброшено нерабочих или «не найдено» ссылок: {}",
+            dropped
+        ));
+    }
+    let minimum = min_confidence(level);
+    report
+        .findings
+        .retain(|finding| finding.confidence >= minimum);
     report.findings.sort_by(|a, b| {
         b.confidence
             .partial_cmp(&a.confidence)

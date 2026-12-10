@@ -12,6 +12,7 @@ pub struct Config {
     pub face_match_enabled: bool,
     pub face_match_threshold: u32,
     pub max_registry_dorks: usize,
+    pub search_level: u8,
     pub tor_enabled: bool,
     pub tor_proxy: Option<String>,
     pub user_agent: String,
@@ -62,6 +63,7 @@ impl Config {
         let max_retries = parse_or("MAX_RETRIES", 2, &mut errors);
         let face_match_threshold = parse_or("FACE_MATCH_THRESHOLD", 8, &mut errors);
         let max_registry_dorks = parse_or("MAX_REGISTRY_DORKS", 100, &mut errors);
+        let search_level = parse_or("SEARCH_LEVEL", 2, &mut errors);
         let face_match_enabled = env::var("FACE_MATCH_ENABLED")
             .map(|x| x.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
@@ -80,6 +82,7 @@ impl Config {
             face_match_enabled,
             face_match_threshold,
             max_registry_dorks,
+            search_level,
             tor_enabled,
             tor_proxy,
             user_agent: "GodEye/0.1 (OSINT research)".to_string(),
@@ -108,6 +111,10 @@ impl Config {
         ensure!(
             (1..=1000).contains(&self.max_registry_dorks),
             "MAX_REGISTRY_DORKS должен быть 1..=1000"
+        );
+        ensure!(
+            (1..=3).contains(&self.search_level),
+            "SEARCH_LEVEL должен быть 1, 2 или 3"
         );
         ensure!(
             std::path::Path::new(&self.sources_path).exists(),

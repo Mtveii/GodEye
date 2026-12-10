@@ -1,6 +1,18 @@
 services:
   godeye:
+    container_name: godeye
+    image: godeye:latest
     build: .
     env_file: .env
     restart: unless-stopped
     stop_grace_period: 20s
+    develop:
+      watch:
+        - action: rebuild
+          path: ./src
+        - action: rebuild
+          path: Cargo.toml
+        - action: rebuild
+          path: Cargo.lock
+        - action: rebuild
+          path: Dockerfile

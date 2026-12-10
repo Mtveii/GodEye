@@ -7,3 +7,4 @@ pub mod models;
 pub mod normalize;
 pub mod report;
 pub mod sources;
+pub mod verifier;

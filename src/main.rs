@@ -24,6 +24,7 @@ const HELP: &str = "GodEye — OSINT по открытым источникам.
 /scan — затем отправить сиды следующим сообщением\n\
 Можно приложить фото: оно будет использовано как эталон\n\
 /report — повторить последний отчёт\n\
+/level 1|2|3 — уровень поиска (1 — только надёжное, 3 — всё, включая неточное)\n\
 /purge — очистить состояние\n\
 /help — эта справка\n\
 Данные не сохраняются. Используйте только законно.";
@@ -69,12 +70,22 @@ async fn main() -> anyhow::Result<()> {
 
     let args: Vec<String> = std::env::args().collect();
     if let Some(position) = args.iter().position(|arg| arg == "--scan") {
-        let text = args.get(position + 1).cloned().unwrap_or_default();
+        let level = args
+            .iter()
+            .position(|arg| arg == "--level")
+            .and_then(|index| args.get(index + 1))
+            .and_then(|value| value.parse::<u8>().ok())
+            .unwrap_or(cfg.search_level);
+        let text = args
+            .get(position + 1)
+            .filter(|value| !value.starts_with("--"))
+            .cloned()
+            .unwrap_or_default();
         let seeds = normalize::parse_seeds(&text, None);
         if seeds.is_empty() {
             bail!("не распознаны идентификаторы");
         }
-        let result = engine::scan(&cfg, client.clone(), sources, seeds, None).await;
+        let result = engine::scan(&cfg, client.clone(), sources, seeds, None, level).await;
         println!("{}", report::markdown(&result));
         return Ok(());
     }
@@ -82,6 +93,7 @@ async fn main() -> anyhow::Result<()> {
     let mut offset = 0i64;
     let mut awaiting: HashMap<i64, Option<Vec<u8>>> = HashMap::new();
     let mut last_report: HashMap<i64, String> = HashMap::new();
+    let mut levels: HashMap<i64, u8> = HashMap::new();
     info!("GodEye запущен");
 
     while !shutdown.load(Ordering::SeqCst) {
@@ -154,6 +166,22 @@ async fn main() -> anyhow::Result<()> {
                 info!("purge: chat_id={}", chat_id);
                 continue;
             }
+            if let Some(value) = text.strip_prefix("/level") {
+                let level = value.trim().parse::<u8>().unwrap_or(0);
+                if (1..=3).contains(&level) {
+                    levels.insert(chat_id, level);
+                    send_message(
+                        &client,
+                        &cfg,
+                        chat_id,
+                        &format!("Уровень поиска: {}", level),
+                    )
+                    .await;
+                } else {
+                    send_message(&client, &cfg, chat_id, "Уровень: 1, 2 или 3").await;
+                }
+                continue;
+            }
             if text.starts_with("/report") {
                 if let Some(cached) = last_report.get(&chat_id) {
                     for chunk in chunks(cached, 3500) {
@@ -180,10 +208,13 @@ async fn main() -> anyhow::Result<()> {
                         &client,
                         &cfg,
                         &sources,
-                        chat_id,
                         args,
                         photo,
-                        &mut last_report,
+                        &mut ScanSession {
+                            chat_id,
+                            level: levels.get(&chat_id).copied().unwrap_or(cfg.search_level),
+                            last_report: &mut last_report,
+                        },
                     )
                     .await;
                 }
@@ -195,10 +226,13 @@ async fn main() -> anyhow::Result<()> {
                     &client,
                     &cfg,
                     &sources,
-                    chat_id,
                     &text,
                     chosen,
-                    &mut last_report,
+                    &mut ScanSession {
+                        chat_id,
+                        level: levels.get(&chat_id).copied().unwrap_or(cfg.search_level),
+                        last_report: &mut last_report,
+                    },
                 )
                 .await;
                 continue;
@@ -234,15 +268,22 @@ fn log_error(cfg: &Config, context: &str, error: &dyn std::fmt::Display) {
     );
 }
 
+struct ScanSession<'a> {
+    chat_id: i64,
+    level: u8,
+    last_report: &'a mut HashMap<i64, String>,
+}
+
 async fn run_scan(
     client: &Client,
     cfg: &Config,
     sources: &[SourceSpec],
-    chat_id: i64,
     text: &str,
     photo: Option<Vec<u8>>,
-    last_report: &mut HashMap<i64, String>,
+    session: &mut ScanSession<'_>,
 ) {
+    let chat_id = session.chat_id;
+    let level = session.level;
     let seeds = normalize::parse_seeds(text, photo.as_deref());
     if seeds.is_empty() {
         send_message(client, cfg, chat_id, "Не распознал идентификаторы. Пример: /scan +79001234567 @user mail@example.com Иван Иванов").await;
@@ -256,18 +297,19 @@ async fn run_scan(
         &format!("Сканирую {} идентификаторов...", seeds.len()),
     )
     .await;
-    let result = engine::scan(cfg, client.clone(), sources.to_vec(), seeds, photo).await;
+    let result = engine::scan(cfg, client.clone(), sources.to_vec(), seeds, photo, level).await;
     info!(
-        "scan done: findings={}, candidates={}, coverage={}",
+        "scan done: level={}, findings={}, candidates={}, coverage={}",
+        level,
         result.findings.len(),
         result.candidates.len(),
         result.coverage()
     );
-    let markdown = report::markdown(&result);
-    for chunk in chunks(&markdown, 3500) {
+    let html = report::telegram_html(&result);
+    for chunk in chunks(&html, 3500) {
         send_message(client, cfg, chat_id, &chunk).await;
     }
-    last_report.insert(chat_id, markdown);
+    session.last_report.insert(chat_id, html);
     let json = result.to_json();
     send_document(
         client,
@@ -326,7 +368,7 @@ async fn download_photo(client: &Client, cfg: &Config, file_id: &str) -> Option<
 
 async fn send_message(client: &Client, cfg: &Config, chat_id: i64, text: &str) {
     let url = format!(
-        "https://api.telegram.org/bot{}/sendMessage?chat_id={}&text={}",
+        "https://api.telegram.org/bot{}/sendMessage?chat_id={}&parse_mode=HTML&text={}",
         cfg.bot_token,
         chat_id,
         urlencoding::encode(text)

@@ -16,11 +16,23 @@ pub async fn run(
     cfg: &Config,
     sources: &[SourceSpec],
     seeds: &[Seed],
+    level: u8,
 ) -> Vec<Finding> {
+    let max_priority = match level {
+        1 => 2,
+        2 => 4,
+        _ => u32::MAX,
+    };
+    let max_launched = match level {
+        1 => 300,
+        2 => 600,
+        _ => 800,
+    };
     let mut selected: Vec<SourceSpec> = sources
         .iter()
         .filter(|source| {
             source.enabled
+                && source.priority <= max_priority
                 && source.access == "free"
                 && source
                     .inputs
@@ -53,8 +65,13 @@ pub async fn run(
                     seed.normalized, source.name
                 ));
             }
+            queries.truncate(match level {
+                1 => 1,
+                2 => 2,
+                _ => 3,
+            });
             for query in queries {
-                if launched >= 800 {
+                if launched >= max_launched {
                     break;
                 }
                 launched += 1;

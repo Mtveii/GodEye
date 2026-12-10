@@ -228,11 +228,14 @@ fn validates_configuration_bounds() {
 
 #[test]
 fn report_shows_only_found_data() {
-    let mut report = godeye::models::Report::new(vec![Seed {
-        kind: "tg".to_string(),
-        value: "test_user".to_string(),
-        normalized: "test_user".to_string(),
-    }]);
+    let mut report = godeye::models::Report::new(
+        vec![Seed {
+            kind: "tg".to_string(),
+            value: "test_user".to_string(),
+            normalized: "test_user".to_string(),
+        }],
+        2,
+    );
     report
         .sources_skipped
         .insert("pimEyes".to_string(), "нужен платный ключ".to_string());
@@ -245,4 +248,50 @@ fn report_shows_only_found_data() {
     assert!(!markdown.contains("нужен платный ключ"));
     assert!(!markdown.contains("не проверено"));
     assert!(!markdown.contains("Sources not checked"));
+}
+
+#[test]
+fn telegram_report_has_clickable_text_and_escapes_html() {
+    let mut report = godeye::models::Report::new(
+        vec![Seed {
+            kind: "tg".to_string(),
+            value: "test_user".to_string(),
+            normalized: "test_user".to_string(),
+        }],
+        3,
+    );
+    report
+        .findings
+        .push(Finding::new("tme_public_preview", "telegram").with_url(
+            "https://t.me/s/test_user?a=1&b=2",
+            "Telegram <test_user> & друзья",
+        ));
+    let html = godeye::report::telegram_html(&report);
+    assert!(html.contains("<a href=\"https://t.me/s/test_user?a=1&amp;b=2\">"));
+    assert!(html.contains("&lt;test_user&gt;"));
+    assert!(html.contains("уровень 3"));
+    assert!(!html.contains("https://t.me/s/test_user?a=1&b=2\""));
+}
+
+#[test]
+fn detects_not_found_pages() {
+    assert!(godeye::verifier::is_not_found_page(
+        "<html><head><title>404 Not Found</title></head><body>error</body></html>"
+    ));
+    assert!(godeye::verifier::is_not_found_page(
+        "<html><head><title></title></head><body><h1>Страница не найдена</h1></body></html>"
+    ));
+    assert!(!godeye::verifier::is_not_found_page(
+        &("<html><head><title>Pavel Durov – Telegram</title></head><body><p>Posts about 404 errors and not found pages in web search</p><p>".to_string() + &"a".repeat(600) + "</p></body></html>")
+    ));
+}
+
+#[test]
+fn search_levels_change_confidence_threshold() {
+    assert_eq!(godeye::engine::min_confidence(1), 0.75);
+    assert_eq!(godeye::engine::min_confidence(2), 0.35);
+    assert_eq!(godeye::engine::min_confidence(3), 0.05);
+    let mut cfg = config();
+    cfg.search_level = 4;
+    assert!(cfg.validate().is_err());
 }
