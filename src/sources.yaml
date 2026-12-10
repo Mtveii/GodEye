@@ -1,0 +1,404 @@
+version: 1
+sources:
+  - {id: google, name: Google, category: search, inputs: [name, email, phone, username, domain], access: free, enabled: true, collector: search, priority: 1}
+  - {id: bing, name: Bing, category: search, inputs: [name, email, phone, username, domain], access: free, enabled: true, collector: search, priority: 1}
+  - {id: yandex, name: Yandex, category: search, inputs: [name, email, phone, username, domain], access: free, enabled: true, collector: search, priority: 1}
+  - {id: ddg, name: DuckDuckGo, category: search, inputs: [name, email, phone, username, domain], access: free, enabled: true, collector: search, priority: 1}
+  - {id: brave, name: Brave Search, category: search, inputs: [name, email, phone, username, domain], access: free, enabled: true, collector: search, priority: 2}
+  - {id: yahoo, name: Yahoo, category: search, inputs: [name, email, phone, username], access: free, enabled: true, collector: search, priority: 3}
+  - {id: mojeek, name: Mojeek, category: search, inputs: [name, email, phone, username], access: free, enabled: true, collector: search, priority: 3}
+  - {id: startpage, name: Startpage, category: search, inputs: [name, email, phone], access: free, enabled: true, collector: search, priority: 3}
+  - {id: qwant, name: Qwant, category: search, inputs: [name, email, phone], access: free, enabled: true, collector: search, priority: 3}
+  - {id: ecosia, name: Ecosia, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: swisscows, name: Swisscows, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: baidu, name: Baidu, category: search, inputs: [name, phone], access: free, enabled: true, collector: search, priority: 3}
+  - {id: naver, name: Naver, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: seznam, name: Seznam, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: sogou, name: Sogou, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: yep, name: Yep, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: marginalia, name: Marginalia, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: exalead, name: Exalead, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: lycos, name: Lycos, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: aol, name: AOL Search, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: ask, name: Ask, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: goodsearch, name: Goodsearch, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: instya, name: Instya, category: search, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: you, name: You.com, category: search, inputs: [name, email], access: free, enabled: true, collector: search, priority: 4}
+  - {id: perplexity, name: Perplexity, category: search, inputs: [name], access: login, enabled: true, collector: search, priority: 4}
+  - {id: commoncrawl, name: Common Crawl Index, category: archive, inputs: [domain, name], access: free, enabled: true, collector: search, priority: 2}
+  - {id: wayback, name: Wayback Machine CDX, category: archive, inputs: [domain, username], access: free, enabled: true, collector: search, priority: 2}
+  - {id: archive_today, name: archive.today, category: archive, inputs: [domain], access: free, enabled: true, collector: search, priority: 3}
+  - {id: memento, name: Memento Aggregator, category: archive, inputs: [domain], access: free, enabled: true, collector: search, priority: 3}
+  - {id: google_books, name: Google Books, category: archive, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: hathitrust, name: HathiTrust, category: archive, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: ghdb, name: Google Hacking Database, category: dorking, inputs: [name, email, domain], access: free, enabled: true, collector: search, priority: 2}
+  - {id: google_advanced, name: Google Advanced Search, category: dorking, inputs: [name, email, phone, domain], access: free, enabled: true, collector: search, priority: 2}
+  - {id: bing_advanced, name: Bing Advanced Search, category: dorking, inputs: [name, email, phone, domain], access: free, enabled: true, collector: search, priority: 2}
+  - {id: yandex_advanced, name: Yandex Advanced Search, category: dorking, inputs: [name, email, phone, domain], access: free, enabled: true, collector: search, priority: 2}
+  - {id: isearchfrom, name: isearchfrom.com, category: dorking, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: twolingual, name: 2lingual.com, category: dorking, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: searchall, name: searchall.net, category: dorking, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: biznar, name: biznar.com, category: dorking, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: telegago_cse, name: Telegago CSE, category: dorking, inputs: [username, name], access: free, enabled: true, collector: telegram, priority: 2}
+  - {id: social_cse, name: Social CSE (Pogoda), category: dorking, inputs: [username, name], access: free, enabled: true, collector: social, priority: 2}
+  - {id: court_cse, name: Court CSE (Pogoda), category: dorking, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: osint_cse_list, name: OSINT CSE List, category: meta, inputs: [name, username], access: free, enabled: true, collector: search, priority: 3}
+  - {id: sherlock, name: Sherlock, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 1}
+  - {id: maigret, name: Maigret, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 1}
+  - {id: whatsmyname, name: WhatsMyName, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 1}
+  - {id: namechk, name: Namechk, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 2}
+  - {id: namecheckr, name: Namecheckr, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 2}
+  - {id: knowem, name: KnowEm, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: checkusernames, name: CheckUsernames, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: usersearch, name: UserSearch, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: socialscan, name: Social Scan, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: blackbird, name: Blackbird, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: gosearch, name: gosearch, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: user_scanner, name: user-scanner, category: username, inputs: [username, email], access: free, enabled: true, collector: username, priority: 3}
+  - {id: profil3r, name: Profil3r, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: searchpof, name: SearchPOF, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: accountanalysis, name: AccountAnalysis, category: username, inputs: [username], access: free, enabled: true, collector: username, priority: 3}
+  - {id: holehe, name: Holehe, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 2}
+  - {id: maigret_mcp, name: Maigret MCP, category: meta, inputs: [username], access: free, enabled: true, collector: username, priority: 4}
+  - {id: osint_tools_mcp, name: OSINT Tools MCP, category: meta, inputs: [username, email], access: free, enabled: true, collector: username, priority: 4}
+  - {id: gravatar, name: Gravatar, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 1}
+  - {id: ghunt, name: GHunt, category: email, inputs: [email], access: login, enabled: true, collector: email, priority: 3}
+  - {id: email2phone, name: Email2Phone, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 3}
+  - {id: email2phonenumber, name: email2phonenumber, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 3}
+  - {id: last4mailbot, name: last4mailbot, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 4}
+  - {id: hunter, name: Hunter.io, category: email, inputs: [domain, name], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: apollo, name: Apollo, category: email, inputs: [domain, name], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: clearbit, name: Clearbit, category: email, inputs: [domain, email], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: snov, name: Snov.io, category: email, inputs: [domain], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: lusha, name: Lusha, category: email, inputs: [name, domain], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: rocketreach, name: RocketReach, category: email, inputs: [name, domain], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: voilanorbert, name: VoilaNorbert, category: email, inputs: [name, domain], access: paid, enabled: true, collector: email, priority: 3}
+  - {id: trumail, name: Trumail, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 3}
+  - {id: emailrep, name: EmailRep, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 3}
+  - {id: neverbounce, name: NeverBounce, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 4}
+  - {id: zerobounce, name: ZeroBounce, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 4}
+  - {id: millionverifier, name: MillionVerifier, category: email, inputs: [email], access: free, enabled: true, collector: email, priority: 4}
+  - {id: hibp, name: Have I Been Pwned, category: leaks, inputs: [email], access: paid, enabled: true, collector: leaks, priority: 2}
+  - {id: dehashed, name: DeHashed, category: leaks, inputs: [email, phone, username], access: paid, enabled: true, collector: leaks, priority: 2}
+  - {id: intelx, name: Intelligence X, category: leaks, inputs: [email, domain, phone], access: paid, enabled: true, collector: leaks, priority: 2}
+  - {id: osintleak, name: OSINTLeak, category: leaks, inputs: [email, phone, username], access: free, enabled: true, collector: leaks, priority: 3}
+  - {id: leakcheck, name: LeakCheck, category: leaks, inputs: [email, phone], access: paid, enabled: true, collector: leaks, priority: 2}
+  - {id: snusbase, name: Snusbase, category: leaks, inputs: [email, phone], access: paid, enabled: true, collector: leaks, priority: 3}
+  - {id: leakosint, name: Leakosint, category: leaks, inputs: [email, phone], access: paid, enabled: true, collector: leaks, priority: 3}
+  - {id: pastebin, name: Pastebin, category: leaks, inputs: [email, name, domain], access: free, enabled: true, collector: leaks, priority: 2}
+  - {id: ghostbin, name: Ghostbin, category: leaks, inputs: [email], access: free, enabled: true, collector: leaks, priority: 4}
+  - {id: rentry, name: Rentry, category: leaks, inputs: [email], access: free, enabled: true, collector: leaks, priority: 4}
+  - {id: justpasteit, name: JustPaste.it, category: leaks, inputs: [email], access: free, enabled: true, collector: leaks, priority: 4}
+  - {id: hastebin, name: Hastebin, category: leaks, inputs: [email], access: free, enabled: true, collector: leaks, priority: 4}
+  - {id: gists, name: GitHub Gists, category: code, inputs: [email, name, username], access: free, enabled: true, collector: infra, priority: 2}
+  - {id: gitlab_snippets, name: GitLab snippets, category: code, inputs: [email, name], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: phoneinfoga, name: PhoneInfoga, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 1}
+  - {id: truecaller, name: Truecaller, category: phone, inputs: [phone], access: login, enabled: true, collector: phone, priority: 2}
+  - {id: hiya, name: Hiya, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: whocallme, name: WhoCallsMe, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: numberingplan, name: NumberingPlan, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: spravkaru, name: SpravkaRU, category: phone, inputs: [phone, name], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: ispravkaru, name: i.spravkaru.net, category: phone, inputs: [phone, name], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: spravochnik109, name: spravochnik109.link, category: phone, inputs: [phone, name], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: numberway, name: numberway.com, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: doskaorg, name: doska-org.ru, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: hlr_smsc, name: HLR smsc.ru, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 3}
+  - {id: getcontact, name: GetContact, category: phone, inputs: [phone], access: login, enabled: true, collector: phone, priority: 3}
+  - {id: numbuster, name: Numbuster, category: phone, inputs: [phone], access: login, enabled: true, collector: phone, priority: 4}
+  - {id: smart_search_bot, name: Smart_SearchBot, category: phone, inputs: [phone], access: paid, enabled: true, collector: telegram, priority: 3}
+  - {id: get_kontakt_bot, name: get_kontakt_bot, category: phone, inputs: [phone], access: free, enabled: true, collector: telegram, priority: 3}
+  - {id: numberphonebot, name: numberPhoneBot, category: phone, inputs: [phone], access: free, enabled: true, collector: telegram, priority: 3}
+  - {id: zytely, name: zytely.rosfirm.info, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 4}
+  - {id: himera, name: Himera Search, category: leaks, inputs: [phone, name], access: paid, enabled: true, collector: leaks, priority: 3}
+  - {id: reveng, name: Reveng.ee, category: leaks, inputs: [phone, email, name], access: free, enabled: true, collector: leaks, priority: 3}
+  - {id: osint_industries, name: OSINT Industries, category: leaks, inputs: [phone, email, username], access: paid, enabled: true, collector: leaks, priority: 2}
+  - {id: whatsapp_check, name: WhatsApp registration check, category: messenger, inputs: [phone], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: telegram_phone_check, name: Telegram phone check, category: messenger, inputs: [phone], access: free, enabled: true, collector: telegram, priority: 2}
+  - {id: viber_check, name: Viber registration check, category: messenger, inputs: [phone], access: login, enabled: true, collector: phone, priority: 3}
+  - {id: signal_check, name: Signal registration check, category: messenger, inputs: [phone], access: login, enabled: true, collector: phone, priority: 3}
+  - {id: mnp, name: MNP operator and region, category: phone, inputs: [phone], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: userinfobot, name: userinfobot, category: telegram, inputs: [username], access: free, enabled: true, collector: telegram, priority: 2}
+  - {id: tgstat, name: TGStat, category: telegram, inputs: [username], access: login, enabled: true, collector: telegram, priority: 2}
+  - {id: telemetr, name: Telemetr, category: telegram, inputs: [username], access: login, enabled: true, collector: telegram, priority: 2}
+  - {id: tme_s, name: t.me/s preview, category: telegram, inputs: [username], access: free, enabled: true, collector: telegram, priority: 1}
+  - {id: tgfind, name: tgfind.org, category: telegram, inputs: [username, name], access: free, enabled: true, collector: telegram, priority: 3}
+  - {id: telegram_osint, name: Telegram-OSINT, category: telegram, inputs: [username], access: free, enabled: true, collector: telegram, priority: 4}
+  - {id: tg_parser, name: TG-Parser, category: telegram, inputs: [username], access: free, enabled: true, collector: telegram, priority: 4}
+  - {id: tg_wayback, name: Telegram Wayback collection, category: telegram, inputs: [username], access: free, enabled: true, collector: telegram, priority: 3}
+  - {id: vk_api, name: VK API, category: social, inputs: [phone, username, name], access: login, enabled: true, collector: social, priority: 1}
+  - {id: vk_220, name: 220vk, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 2}
+  - {id: vk_city4me, name: vk.city4me, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 2}
+  - {id: vkdia, name: vkdia, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: yasiv, name: yasiv.com/vk, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: regvk, name: regvk.com, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: vkhistoryrobot, name: VkHistoryRobot, category: social, inputs: [username], access: free, enabled: true, collector: telegram, priority: 3}
+  - {id: vk_express, name: vk-express, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: vk_photo_xyz, name: vk-photo.xyz, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: searchlikes, name: searchlikes.ru, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: vkanalysis, name: VKAnalysis, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: ok_ru, name: OK.ru, category: social, inputs: [phone, name, username], access: free, enabled: true, collector: social, priority: 2}
+  - {id: instagram, name: Instagram, category: social, inputs: [username, name], access: login, enabled: true, collector: social, priority: 2}
+  - {id: instaloader, name: Instaloader, category: social, inputs: [username], access: login, enabled: true, collector: social, priority: 3}
+  - {id: facebook, name: Facebook, category: social, inputs: [name, email, phone], access: login, enabled: true, collector: social, priority: 2}
+  - {id: meta_ad_library, name: Meta Ad Library, category: social, inputs: [name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: twitter, name: X / Twitter, category: social, inputs: [username, name, email], access: free, enabled: true, collector: social, priority: 2}
+  - {id: twint, name: twint, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: twitter_advanced, name: Twitter Advanced Search, category: social, inputs: [name, username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: onemilliontweetmap, name: OneMillionTweetMap, category: social, inputs: [name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: trends24, name: Trends24, category: social, inputs: [name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: foller, name: Foller.me, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: linkedin, name: LinkedIn, category: social, inputs: [name, username], access: login, enabled: true, collector: social, priority: 2}
+  - {id: youtube, name: YouTube, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 2}
+  - {id: arcmira, name: Arcmira transcripts, category: social, inputs: [name], access: paid, enabled: true, collector: social, priority: 4}
+  - {id: tiktok, name: TikTok, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 2}
+  - {id: reddit, name: Reddit, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 2}
+  - {id: quora, name: Quora, category: social, inputs: [name, username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: stackexchange, name: Stack Exchange API, category: social, inputs: [username, email], access: free, enabled: true, collector: social, priority: 3}
+  - {id: hackernews, name: Hacker News API, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 3}
+  - {id: discord, name: Discord, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: twitch, name: Twitch, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: steam, name: Steam, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 3}
+  - {id: spotify, name: Spotify, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: soundcloud, name: SoundCloud, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: lastfm, name: Last.fm, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: goodreads, name: Goodreads, category: social, inputs: [username, name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: letterboxd, name: Letterboxd, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: imdb, name: IMDb, category: social, inputs: [name], access: free, enabled: true, collector: social, priority: 4}
+  - {id: myanimelist, name: MyAnimeList, category: social, inputs: [username], access: free, enabled: true, collector: social, priority: 4}
+  - {id: strava, name: Strava, category: geo, inputs: [username, name], access: login, enabled: true, collector: image, priority: 4}
+  - {id: garmin, name: Garmin Connect, category: geo, inputs: [username], access: login, enabled: true, collector: image, priority: 4}
+  - {id: komoot, name: Komoot, category: geo, inputs: [username], access: free, enabled: true, collector: image, priority: 4}
+  - {id: wikiloc, name: Wikiloc, category: geo, inputs: [username], access: free, enabled: true, collector: image, priority: 4}
+  - {id: alltrails, name: AllTrails, category: geo, inputs: [username], access: free, enabled: true, collector: image, priority: 4}
+  - {id: foursquare, name: Foursquare, category: geo, inputs: [username], access: free, enabled: true, collector: image, priority: 4}
+  - {id: tripadvisor, name: TripAdvisor, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 4}
+  - {id: airbnb, name: Airbnb, category: geo, inputs: [name], access: login, enabled: true, collector: image, priority: 4}
+  - {id: couchsurfing, name: Couchsurfing, category: geo, inputs: [name], access: login, enabled: true, collector: image, priority: 4}
+  - {id: wechat, name: WeChat, category: messenger, inputs: [phone], access: login, enabled: true, collector: phone, priority: 4}
+  - {id: line, name: Line, category: messenger, inputs: [phone], access: login, enabled: true, collector: phone, priority: 4}
+  - {id: kakaotalk, name: KakaoTalk, category: messenger, inputs: [phone], access: login, enabled: true, collector: phone, priority: 4}
+  - {id: skype, name: Skype, category: messenger, inputs: [email, username], access: free, enabled: true, collector: email, priority: 4}
+  - {id: snapchat, name: Snapchat, category: messenger, inputs: [username, phone], access: login, enabled: true, collector: social, priority: 4}
+  - {id: dating, name: Dating sites, category: social, inputs: [name, photo], access: manual, enabled: true, collector: image, priority: 5}
+  - {id: yandex_images, name: Yandex Images, category: image, inputs: [photo], access: manual, enabled: true, collector: image, priority: 1}
+  - {id: google_lens, name: Google Lens, category: image, inputs: [photo], access: manual, enabled: true, collector: image, priority: 1}
+  - {id: tineye, name: TinEye, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 2}
+  - {id: bing_visual, name: Bing Visual Search, category: image, inputs: [photo], access: paid, enabled: true, collector: image, priority: 4}
+  - {id: saucenao, name: SauceNAO, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: iqdb, name: IQDB, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: ascii2d, name: Ascii2D, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: tracemoe, name: Trace.moe, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 5}
+  - {id: lenso, name: Lenso.ai, category: image, inputs: [photo], access: paid, enabled: true, collector: image, priority: 4}
+  - {id: copyseeker, name: Copyseeker, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: reversely, name: Reversely, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: imageraider, name: ImageRaider, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: camfind, name: CamFind, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 5}
+  - {id: facecheck, name: FaceCheck.ID, category: image, inputs: [photo], access: paid, enabled: true, collector: image, priority: 5}
+  - {id: pimeyes, name: PimEyes, category: image, inputs: [photo], access: paid, enabled: true, collector: image, priority: 5}
+  - {id: clearview, name: Clearview AI, category: image, inputs: [photo], access: login, enabled: true, collector: image, priority: 5}
+  - {id: exiftool, name: ExifTool, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 2}
+  - {id: exifdata, name: exifdata.com, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: jeffreys_exif, name: Jeffrey's Exif Viewer, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: xmp_iptc, name: XMP / IPTC metadata, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 3}
+  - {id: arcface, name: ArcFace ONNX, category: image, inputs: [photo], access: manual, enabled: true, collector: image, priority: 4}
+  - {id: insightface, name: InsightFace, category: image, inputs: [photo], access: paid, enabled: true, collector: image, priority: 4}
+  - {id: deepface, name: DeepFace, category: image, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: frame_extract, name: Video frame extraction, category: image, inputs: [photo], access: manual, enabled: true, collector: image, priority: 5}
+  - {id: speech_to_text, name: Speech to text, category: image, inputs: [photo], access: manual, enabled: true, collector: image, priority: 5}
+  - {id: osm, name: OpenStreetMap, category: geo, inputs: [name, domain], access: free, enabled: true, collector: image, priority: 3}
+  - {id: overpass, name: Overpass API, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 3}
+  - {id: google_maps, name: Google Maps, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 3}
+  - {id: yandex_maps, name: Yandex Maps, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 3}
+  - {id: dgis2, name: 2GIS, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 3}
+  - {id: wikimapia, name: Wikimapia, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 4}
+  - {id: mapillary, name: Mapillary, category: geo, inputs: [name], access: login, enabled: true, collector: image, priority: 4}
+  - {id: kartaview, name: KartaView, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 4}
+  - {id: flickr_geotags, name: Flickr geotags, category: geo, inputs: [name, username], access: free, enabled: true, collector: image, priority: 4}
+  - {id: panoramio, name: Panoramio archive, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 5}
+  - {id: exif_gps, name: EXIF GPS, category: geo, inputs: [photo], access: free, enabled: true, collector: image, priority: 2}
+  - {id: photo_map, name: photo-map.ru, category: geo, inputs: [photo], access: free, enabled: true, collector: image, priority: 4}
+  - {id: pkk_rosreestr, name: PKK Rosreestr, category: geo, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: noaa, name: NOAA weather, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 5}
+  - {id: weatherunderground, name: Weather Underground, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 5}
+  - {id: timeanddate, name: timeanddate, category: geo, inputs: [name], access: free, enabled: true, collector: image, priority: 5}
+  - {id: sun_shadow, name: Sun and shadow analysis, category: geo, inputs: [photo], access: manual, enabled: true, collector: image, priority: 5}
+  - {id: phone_prefix, name: Phone prefix region, category: geo, inputs: [phone], access: free, enabled: true, collector: phone, priority: 2}
+  - {id: egrul, name: EGRUL / EGRIP, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 1}
+  - {id: inn_check, name: INN check, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: fns_debt, name: FNS debt, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: fedresurs, name: Fedresurs bankruptcy, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 1}
+  - {id: fssp, name: FSSP enforcement, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 1}
+  - {id: pledge_register, name: Pledge register, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: gas_pravosudie, name: GAS Justice, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 1}
+  - {id: sudact, name: SudAct, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: kad_arbitr, name: kad.arbitr.ru, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: sudebnye_resheniya, name: sudebnyeresheniya.rf, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: reputation_su, name: Reputation.su, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: world_courts, name: World courts Moscow and SPb, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: guvm_mvd, name: GUVM MVD passport, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: gibdd, name: GIBDD driver check, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: rosobrnadzor, name: Rosobrnadzor diplomas, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: rosreestr, name: Rosreestr EGRN, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: fnp, name: FNP notaries, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: cbr, name: Bank of Russia, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: fas, name: FAS, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: roskomnadzor, name: Roskomnadzor, category: records_ru, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: cik, name: Central Election Commission, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: declarations, name: Income declarations, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: data_gov_ru, name: data.gov.ru, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: open_data_ministries, name: Ministry open data, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: moscow_spb_open, name: Moscow and SPb open data, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: zakochestny_biznes, name: ZaChestnyBiznes, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: datanewton, name: DataNewton, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: reputation_ru, name: Reputation.ru, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: companium, name: Companium, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: checko, name: Checko, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: list_org, name: List-Org, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: audit_it, name: Audit-IT, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: kartoteka, name: Kommersant Kartoteka, category: records_ru, inputs: [name], access: paid, enabled: true, collector: records, priority: 3}
+  - {id: spark, name: SPARK, category: records_ru, inputs: [name], access: paid, enabled: true, collector: records, priority: 3}
+  - {id: kontur_focus, name: Kontur.Focus, category: records_ru, inputs: [name], access: paid, enabled: true, collector: records, priority: 3}
+  - {id: rupep, name: RUPEP.org, category: records_ru, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: opensanctions, name: OpenSanctions, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: opencorporates, name: OpenCorporates, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: companies_house, name: Companies House UK, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: sec_edgar, name: SEC EDGAR, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: pacer, name: PACER / RECAP, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: courtlistener, name: CourtListener, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: justia, name: Justia, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: findlaw, name: FindLaw, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: property_assessor, name: Property assessor, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: uk_land_registry, name: UK Land Registry, category: records_world, inputs: [name], access: paid, enabled: true, collector: records, priority: 4}
+  - {id: voter_records, name: Voter records, category: records_world, inputs: [name], access: manual, enabled: true, collector: records, priority: 4}
+  - {id: zillow, name: Zillow, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: vital_records, name: Birth death marriage probate, category: records_world, inputs: [name], access: paid, enabled: true, collector: records, priority: 5}
+  - {id: liens_ucc, name: Liens and UCC, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: google_patents, name: Google Patents, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: uspto_espace, name: USPTO and Espacenet, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: trademarks, name: USPTO and WIPO trademarks, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: finra, name: FINRA BrokerCheck, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: license_boards, name: Medical and legal boards, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: faa, name: FAA registry, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 5}
+  - {id: icij, name: ICIJ Offshore Leaks, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: wikileaks, name: WikiLeaks, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: sanctions, name: OFAC EU UK UN sanctions, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 2}
+  - {id: wanted, name: Interpol and FBI wanted, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: sex_offenders, name: Sex offender registries, category: records_world, inputs: [name], access: manual, enabled: true, collector: records, priority: 5}
+  - {id: pep, name: PEP databases, category: records_world, inputs: [name], access: free, enabled: true, collector: records, priority: 3}
+  - {id: ahmia, name: Ahmia onion search, category: tor, inputs: [name, email, domain], access: tor, enabled: true, collector: leaks, priority: 5}
+  - {id: torch, name: Torch onion search, category: tor, inputs: [name, domain], access: tor, enabled: true, collector: leaks, priority: 5}
+  - {id: onion_search, name: Onion search engines, category: tor, inputs: [name, email], access: tor, enabled: true, collector: leaks, priority: 5}
+  - {id: rdap, name: RDAP WHOIS, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 1}
+  - {id: domaintools, name: DomainTools, category: infra, inputs: [domain], access: paid, enabled: true, collector: infra, priority: 3}
+  - {id: securitytrails, name: SecurityTrails, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 2}
+  - {id: dnsdb, name: DNSDB, category: infra, inputs: [domain], access: paid, enabled: true, collector: infra, priority: 3}
+  - {id: viewdns, name: ViewDNS, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: dnsdumpster, name: DNSdumpster, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: subfinder, name: Subfinder, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: amass, name: Amass, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: theharvester, name: theHarvester, category: infra, inputs: [domain, name], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: subdomain_center, name: Subdomain Center, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: crtsh, name: crt.sh, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 2}
+  - {id: cert_spotter, name: Cert Spotter CT, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: shodan, name: Shodan, category: infra, inputs: [domain, ip], access: paid, enabled: true, collector: infra, priority: 3}
+  - {id: censys, name: Censys, category: infra, inputs: [domain, ip], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: zoomeye, name: ZoomEye, category: infra, inputs: [domain, ip], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: fofa, name: FOFA, category: infra, inputs: [domain, ip], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: binaryedge, name: BinaryEdge, category: infra, inputs: [ip], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: netlas, name: Netlas, category: infra, inputs: [domain, ip], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: shodan_favicon, name: Shodan favicon hash, category: infra, inputs: [domain], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: virustotal, name: VirusTotal, category: infra, inputs: [domain, ip], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: urlscan, name: URLScan.io, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: abuseipdb, name: AbuseIPDB, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: greynoise, name: GreyNoise, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: otx, name: AlienVault OTX, category: infra, inputs: [domain, ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: misp, name: MISP, category: infra, inputs: [domain, ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: threatfox, name: ThreatFox, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: malwarebazaar, name: MalwareBazaar, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: phishtank, name: PhishTank, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: openphish, name: OpenPhish, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: ipinfo, name: ipinfo.io, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 2}
+  - {id: maxmind, name: MaxMind GeoLite2, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: ipapi, name: ip-api.com, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: ripestat, name: RIPEstat, category: infra, inputs: [ip, domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: bgpview, name: BGPView, category: infra, inputs: [ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: hurricane_electric, name: Hurricane Electric BGP, category: infra, inputs: [domain, ip], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: robtex, name: Robtex, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: tracking_ids, name: GA GTM Pixel AdSense IDs, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: bellingcat_ga, name: Bellingcat Wayback GA, category: infra, inputs: [domain], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: retro_dns, name: Retro DNS, category: infra, inputs: [domain], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: github_code, name: GitHub Code Search, category: code, inputs: [email, name, username], access: login, enabled: true, collector: infra, priority: 2}
+  - {id: github_dorks, name: GitHub Dorks, category: code, inputs: [name, email], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: gitleaks, name: Gitleaks, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: trufflehog, name: TruffleHog, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: sourcegraph, name: Sourcegraph, category: code, inputs: [name, email], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: gitlab, name: GitLab, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: bitbucket, name: Bitbucket, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: gitee, name: Gitee, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: npm, name: npm registry, category: code, inputs: [username, email], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: pypi, name: PyPI, category: code, inputs: [username, email], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: crates, name: crates.io, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: dockerhub, name: Docker Hub, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: stackoverflow, name: Stack Overflow, category: code, inputs: [username, email], access: free, enabled: true, collector: infra, priority: 3}
+  - {id: hackerone, name: HackerOne, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: bugcrowd, name: Bugcrowd, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: kaggle, name: Kaggle, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: coding_platforms, name: Codeforces LeetCode Topcoder HackerRank, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: design_platforms, name: Behance Dribbble ArtStation DeviantArt, category: code, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: etherscan, name: Etherscan, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: bscscan, name: BscScan, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: polygonscan, name: Polygonscan, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: blockchair, name: Blockchair, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: blockchain_com, name: Blockchain.com, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: solscan, name: Solscan, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: tronscan, name: TronScan, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: walletexplorer, name: WalletExplorer, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: bitcoin_whoswho, name: Bitcoin Whos Who, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: chainalysis, name: Chainalysis Nansen Dune Arkham, category: crypto, inputs: [username], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: ens, name: ENS and Unstoppable Domains, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: ton_dns, name: TON DNS, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: nft_markets, name: OpenSea Magic Eden, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: donations, name: Patreon Ko-fi Boosty DonationAlerts GoFundMe, category: crypto, inputs: [username, name], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: payment_handles, name: PayPal.me CashApp Venmo, category: crypto, inputs: [username], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: kyc_leaks, name: Exchange KYC leaks, category: crypto, inputs: [email], access: manual, enabled: true, collector: leaks, priority: 5}
+  - {id: orcid, name: ORCID, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: google_scholar, name: Google Scholar, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: scopus, name: Scopus, category: academia, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: web_of_science, name: Web of Science, category: academia, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: pubmed, name: PubMed, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: arxiv, name: arXiv, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: researchgate, name: ResearchGate, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: academica, name: Academia.edu, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: crossref, name: Crossref, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: semantic_scholar, name: Semantic Scholar, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: openalex, name: OpenAlex, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: ieee_springer, name: IEEE and Springer, category: academia, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: viaf_isni, name: VIAF ISNI GND WorldCat, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: job_sites, name: HH SuperJob Indeed Glassdoor Monster, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: resume_sites, name: Resume sites, category: academia, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: license_registries, name: Professional license registries, category: academia, inputs: [name], access: free, enabled: true, collector: records, priority: 4}
+  - {id: google_news, name: Google News, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 2}
+  - {id: yandex_news, name: Yandex News, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 2}
+  - {id: gdelt, name: GDELT, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: newsapi, name: NewsAPI, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: event_registry, name: Event Registry, category: news, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: mediacloud, name: MediaCloud, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 3}
+  - {id: commercial_media, name: LexisNexis ProQuest Factiva, category: news, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: public_ru, name: Public.ru, category: news, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: east_view, name: East View, category: news, inputs: [name], access: paid, enabled: true, collector: search, priority: 4}
+  - {id: medialogia, name: Medialogia, category: news, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: osint_framework, name: OSINT Framework, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: awesome_osint, name: awesome-osint lists, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: awesome_osint_repos, name: awesome-osint-repos, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: osint_ru, name: osint-ru, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: osint_tools_russia, name: OSINT-Tools-Russia, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: russia_osint, name: Russia OSINT, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 5}
+  - {id: maltego, name: Maltego, category: meta, inputs: [name, domain], access: paid, enabled: true, collector: infra, priority: 4}
+  - {id: spiderfoot, name: SpiderFoot, category: meta, inputs: [name, domain, email], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: recon_ng, name: Recon-ng, category: meta, inputs: [domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: consensus_osint, name: Consensus OSINT, category: meta, inputs: [username, email, phone], access: free, enabled: true, collector: username, priority: 4}
+  - {id: mr_holmes, name: Mr.Holmes, category: meta, inputs: [name, username, phone, domain], access: free, enabled: true, collector: search, priority: 4}
+  - {id: flowsint, name: Flowsint, category: meta, inputs: [name], access: free, enabled: true, collector: search, priority: 4}
+  - {id: openosint, name: OpenOSINT, category: meta, inputs: [name, username], access: free, enabled: true, collector: search, priority: 4}
+  - {id: osint_toolbox_mcp, name: OSINT Toolbox MCP, category: meta, inputs: [username, email, domain], access: free, enabled: true, collector: infra, priority: 4}
+  - {id: osint_tools_mcp_servers, name: OSINT MCP Servers, category: meta, inputs: [name, username], access: free, enabled: true, collector: search, priority: 5}
