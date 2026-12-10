@@ -14,7 +14,7 @@ use godeye::{
     sources::SourceSpec,
 };
 use reqwest::{multipart::Part, Client};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::time::sleep;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -25,6 +25,7 @@ const HELP: &str = "GodEye — OSINT по открытым источникам.
 Можно приложить фото: оно будет использовано как эталон\n\
 /report — повторить последний отчёт\n\
 /level 1|2|3 — уровень поиска (1 — только надёжное, 3 — всё, включая неточное)\n\
+/menu — меню всех функций\n\
 /purge — очистить состояние\n\
 /help — эта справка\n\
 Данные не сохраняются. Используйте только законно.";
@@ -67,6 +68,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let client = Client::builder().build()?;
+    set_commands(&client, &cfg).await;
 
     let args: Vec<String> = std::env::args().collect();
     if let Some(position) = args.iter().position(|arg| arg == "--scan") {
@@ -126,6 +128,19 @@ async fn main() -> anyhow::Result<()> {
             if let Some(id) = update["update_id"].as_i64() {
                 offset = offset.max(id + 1);
             }
+            let callback = &update["callback_query"];
+            if !callback.is_null() {
+                handle_callback(
+                    &client,
+                    &cfg,
+                    callback,
+                    &mut awaiting,
+                    &mut last_report,
+                    &levels,
+                )
+                .await;
+                continue;
+            }
             let message = &update["message"];
             if message.is_null() {
                 continue;
@@ -155,7 +170,11 @@ async fn main() -> anyhow::Result<()> {
                 None => None,
             };
 
-            if text.starts_with("/start") || text.starts_with("/help") {
+            if text.starts_with("/start") || text.starts_with("/menu") {
+                send_menu(&client, &cfg, chat_id, "GodEye — выберите функцию:").await;
+                continue;
+            }
+            if text.starts_with("/help") {
                 send_message(&client, &cfg, chat_id, HELP).await;
                 continue;
             }
@@ -258,6 +277,127 @@ fn init_logging() {
     let filter =
         EnvFilter::try_new(format!("godeye={}", level)).unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
+}
+
+async fn set_commands(client: &Client, cfg: &Config) {
+    let commands = json!([
+        {"command": "start", "description": "Запуск и меню"},
+        {"command": "menu", "description": "Меню всех функций"},
+        {"command": "scan", "description": "Поиск по номеру, нику, email или имени"},
+        {"command": "level", "description": "Уровень поиска: 1, 2 или 3"},
+        {"command": "report", "description": "Повторить последний отчёт"},
+        {"command": "purge", "description": "Очистить состояние"},
+        {"command": "help", "description": "Справка"}
+    ]);
+    let body = json!({
+        "commands": commands,
+        "scope": {"type": "default"},
+        "language_code": ""
+    });
+    let url = format!(
+        "https://api.telegram.org/bot{}/setMyCommands",
+        cfg.bot_token
+    );
+    if let Err(error) = client.post(&url).json(&body).send().await {
+        log_error(cfg, "setMyCommands", &error);
+    }
+}
+
+fn menu_keyboard() -> Value {
+    json!({
+        "inline_keyboard": [
+            [
+                {"text": "Сканировать", "callback_data": "menu_scan"},
+                {"text": "Уровень поиска", "callback_data": "menu_level"}
+            ],
+            [
+                {"text": "Отчёт", "callback_data": "menu_report"},
+                {"text": "Очистить", "callback_data": "menu_purge"}
+            ],
+            [
+                {"text": "Справка", "callback_data": "menu_help"}
+            ]
+        ]
+    })
+}
+
+async fn send_menu(client: &Client, cfg: &Config, chat_id: i64, text: &str) {
+    let url = format!("https://api.telegram.org/bot{}/sendMessage", cfg.bot_token);
+    let body = json!({
+        "chat_id": chat_id,
+        "text": text,
+        "reply_markup": menu_keyboard()
+    });
+    if let Err(error) = client.post(&url).json(&body).send().await {
+        log_error(cfg, "sendMenu", &error);
+    }
+}
+
+async fn answer_callback(client: &Client, cfg: &Config, callback_id: &str) {
+    let url = format!(
+        "https://api.telegram.org/bot{}/answerCallbackQuery?callback_query_id={}",
+        cfg.bot_token,
+        urlencoding::encode(callback_id)
+    );
+    if let Err(error) = client.get(&url).send().await {
+        log_error(cfg, "answerCallbackQuery", &error);
+    }
+}
+
+async fn handle_callback(
+    client: &Client,
+    cfg: &Config,
+    callback: &Value,
+    awaiting: &mut HashMap<i64, Option<Vec<u8>>>,
+    last_report: &mut HashMap<i64, String>,
+    levels: &HashMap<i64, u8>,
+) {
+    let callback_id = callback["id"].as_str().unwrap_or("").to_string();
+    if callback_id.is_empty() {
+        return;
+    }
+    let chat_id = callback["message"]["chat"]["id"].as_i64().unwrap_or(0);
+    let data = callback["data"].as_str().unwrap_or("");
+    if chat_id != 0 && !cfg.is_allowed(chat_id) {
+        send_message(client, cfg, chat_id, "Доступ запрещён").await;
+        answer_callback(client, cfg, &callback_id).await;
+        return;
+    }
+    match data {
+        "menu_scan" => {
+            awaiting.insert(chat_id, None);
+            send_message(client, cfg, chat_id, "Жду сиды: номер, @ник, email или имя").await;
+        }
+        "menu_level" => {
+            let level = levels.get(&chat_id).copied().unwrap_or(cfg.search_level);
+            send_message(
+                client,
+                cfg,
+                chat_id,
+                &format!("Уровень поиска: {}. Измените командой /level 1|2|3", level),
+            )
+            .await;
+        }
+        "menu_report" => {
+            if let Some(cached) = last_report.get(&chat_id) {
+                for chunk in chunks(cached, 3500) {
+                    send_message(client, cfg, chat_id, &chunk).await;
+                }
+            } else {
+                send_message(client, cfg, chat_id, "Отчёта пока нет").await;
+            }
+        }
+        "menu_purge" => {
+            awaiting.remove(&chat_id);
+            last_report.remove(&chat_id);
+            send_message(client, cfg, chat_id, "Состояние очищено").await;
+        }
+        "menu_help" => {
+            send_message(client, cfg, chat_id, HELP).await;
+        }
+        _ => {}
+    }
+    answer_callback(client, cfg, &callback_id).await;
 }
 
 fn log_error(cfg: &Config, context: &str, error: &dyn std::fmt::Display) {
