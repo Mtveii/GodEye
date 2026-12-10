@@ -30,6 +30,7 @@ const HELP: &str = "GodEye — OSINT по открытым источникам.
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
     let cfg = Config::from_env();
     init_logging();
     cfg.validate()?;
@@ -65,6 +66,19 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let client = Client::builder().build()?;
+
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(position) = args.iter().position(|arg| arg == "--scan") {
+        let text = args.get(position + 1).cloned().unwrap_or_default();
+        let seeds = normalize::parse_seeds(&text, None);
+        if seeds.is_empty() {
+            bail!("не распознаны идентификаторы");
+        }
+        let result = engine::scan(&cfg, client.clone(), sources, seeds, None).await;
+        println!("{}", report::markdown(&result));
+        return Ok(());
+    }
+
     let mut offset = 0i64;
     let mut awaiting: HashMap<i64, Option<Vec<u8>>> = HashMap::new();
     let mut last_report: HashMap<i64, String> = HashMap::new();

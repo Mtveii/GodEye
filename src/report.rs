@@ -6,46 +6,55 @@ use crate::models::{Candidate, Report};
 
 pub fn markdown(report: &Report) -> String {
     let mut out = String::new();
-    out.push_str("# GodEye report\n\n");
-    out.push_str(&format!("Generated: {}\n", report.generated_at));
-    out.push_str(&format!(
-        "Coverage: {}%\n\n",
-        (report.coverage() * 100.0).round() / 100.0
-    ));
-    out.push_str("## Seeds\n");
-    for seed in &report.seeds {
-        out.push_str(&format!("- {} `{}`\n", seed.kind, seed.value));
+    out.push_str("# GodEye — найденное\n\n");
+    out.push_str(&format!("Запрос: {}\n", report.generated_at));
+    out.push_str("Сиды: ");
+    out.push_str(
+        &report
+            .seeds
+            .iter()
+            .map(|seed| format!("{} `{}`", seed.kind, seed.value))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    out.push_str(&format!("\n\nНаходок: {}\n\n", report.findings.len()));
+
+    out.push_str("## Все находки\n");
+    if report.findings.is_empty() {
+        out.push_str("Не удалось найти ничего по открытым источникам.\n");
     }
-    out.push_str("\n## Candidates\n");
-    if report.candidates.is_empty() {
-        out.push_str("No correlated candidates found.\n");
-    }
-    for candidate in &report.candidates {
+    for finding in &report.findings {
         out.push_str(&format!(
-            "\n### Candidate {} — confidence {:.2}\n",
-            candidate.id, candidate.confidence
+            "\n- **{}** [{}] (уверенность {:.2})\n",
+            if finding.platform.is_empty() {
+                finding.source_id.clone()
+            } else {
+                finding.platform.clone()
+            },
+            finding.category,
+            finding.confidence
         ));
-        for conflict in &candidate.conflicts {
-            out.push_str(&format!("- conflict: {}\n", conflict));
+        if !finding.snippet.is_empty() {
+            out.push_str(&format!("  {}\n", finding.snippet.replace('\n', " ")));
         }
-        for account in &candidate.accounts {
+        if !finding.url.is_empty() {
+            out.push_str(&format!("  {}\n", finding.url));
+        }
+    }
+
+    if !report.candidates.is_empty() {
+        out.push_str("\n## Связанные профили\n");
+        for candidate in &report.candidates {
             out.push_str(&format!(
-                "- [{}] {} {} ({})\n",
-                account.source_id, account.platform, account.url, account.category
+                "\n### Профиль {} — уверенность {:.2}\n",
+                candidate.id, candidate.confidence
             ));
-            if !account.snippet.is_empty() {
-                out.push_str(&format!("  {}\n", account.snippet));
+            for conflict in &candidate.conflicts {
+                out.push_str(&format!("- несоответствие: {}\n", conflict));
             }
-        }
-    }
-    out.push_str("\n## Sources not checked\n");
-    for (id, reason) in &report.sources_skipped {
-        out.push_str(&format!("- {}: {}\n", id, reason));
-    }
-    if !report.warnings.is_empty() {
-        out.push_str("\n## Warnings\n");
-        for warning in &report.warnings {
-            out.push_str(&format!("- {}\n", warning));
+            for account in &candidate.accounts {
+                out.push_str(&format!("- {} {}\n", account.platform, account.url));
+            }
         }
     }
     out

@@ -23,13 +23,18 @@ pub async fn fetch(client: &Client, cfg: &Config, url: &str) -> Option<String> {
                 return response.text().await.ok();
             }
             Ok(response) => {
+                tracing::debug!("fetch {} -> HTTP {}", url, response.status());
                 if attempt == cfg.max_retries {
                     return None;
                 }
-                let _ = response.status();
             }
-            Err(_) if attempt == cfg.max_retries => return None,
-            Err(_) => {}
+            Err(error) if attempt == cfg.max_retries => {
+                tracing::debug!("fetch {} failed: {}", url, error);
+                return None;
+            }
+            Err(error) => {
+                tracing::debug!("fetch {} retry: {}", url, error);
+            }
         }
         sleep(Duration::from_millis(200 * (attempt as u64 + 1))).await;
     }

@@ -36,31 +36,48 @@ pub async fn run(
     let client = Arc::new(client.clone());
     let cfg = Arc::new(cfg.clone());
     let mut tasks = JoinSet::new();
+    let mut launched = 0usize;
     for source in selected {
         for seed in seeds {
-            if !["name", "email", "phone", "username", "domain"].contains(&seed.kind.as_str()) {
+            if !["name", "email", "phone", "username", "tg", "domain"].contains(&seed.kind.as_str())
+            {
                 continue;
             }
-            let source = source.clone();
-            let seed = seed.clone();
-            let client = client.clone();
-            let cfg = cfg.clone();
-            let semaphore = semaphore.clone();
-            tasks.spawn(async move {
-                let _permit = semaphore.acquire().await.unwrap();
-                let query = format!("\"{}\" \"{}\"", seed.normalized, source.name);
-                let mut out = Vec::new();
-                for (title, url) in base::search_links(&client, &cfg, &query).await {
-                    let mut finding = Finding::new(&source.id, &source.category)
-                        .with_identifier(&seed.kind, &seed.normalized)
-                        .with_url(&url, &title);
-                    finding.platform = source.name.clone();
-                    finding.query = query.clone();
-                    finding.confidence = 0.4;
-                    out.push(finding);
+            let mut queries = vec![format!("\"{}\" \"{}\"", seed.normalized, source.name)];
+            if seed.kind == "tg" {
+                queries.push(format!("\"@{}\" \"{}\"", seed.normalized, source.name));
+                queries.push(format!("t.me/{} \"{}\"", seed.normalized, source.name));
+            } else {
+                queries.push(format!(
+                    "\"{}\" \"{}\" контакт",
+                    seed.normalized, source.name
+                ));
+            }
+            for query in queries {
+                if launched >= 800 {
+                    break;
                 }
-                out
-            });
+                launched += 1;
+                let source = source.clone();
+                let seed = seed.clone();
+                let client = client.clone();
+                let cfg = cfg.clone();
+                let semaphore = semaphore.clone();
+                tasks.spawn(async move {
+                    let _permit = semaphore.acquire().await.unwrap();
+                    let mut out = Vec::new();
+                    for (title, url) in base::search_links(&client, &cfg, &query).await {
+                        let mut finding = Finding::new(&source.id, &source.category)
+                            .with_identifier(&seed.kind, &seed.normalized)
+                            .with_url(&url, &title);
+                        finding.platform = source.name.clone();
+                        finding.query = query.clone();
+                        finding.confidence = 0.4;
+                        out.push(finding);
+                    }
+                    out
+                });
+            }
         }
     }
     let mut out = Vec::new();

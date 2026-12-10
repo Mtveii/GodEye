@@ -54,5 +54,9 @@ pub fn skip_reason(source: &SourceSpec, cfg: &Config) -> Option<String> {
 }
 
 pub fn matches(source: &SourceSpec, kinds: &[String]) -> bool {
-    source.inputs.iter().any(|input| kinds.contains(input))
+    let mut expanded = kinds.to_vec();
+    if kinds.iter().any(|kind| kind == "tg") {
+        expanded.push("username".to_string());
+    }
+    source.inputs.iter().any(|input| expanded.contains(input))
 }

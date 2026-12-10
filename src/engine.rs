@@ -41,6 +41,7 @@ pub async fn scan(
     let cfg = Arc::new(cfg.clone());
     let client = Arc::new(client);
     let seeds = Arc::new(seeds);
+    tracing::debug!("collectors: {:?}", grouped.keys().collect::<Vec<_>>());
     let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent));
     let mut tasks = JoinSet::new();
     for (collector, group) in grouped {
@@ -72,6 +73,9 @@ pub async fn scan(
                 let mut urls: Vec<String> = Vec::new();
                 for finding in &report.findings {
                     if finding.platform == "Gravatar" && finding.url.starts_with("http") {
+                        urls.push(finding.url.clone());
+                    }
+                    if finding.source_id == "tme_avatar" && finding.url.starts_with("http") {
                         urls.push(finding.url.clone());
                     }
                     if finding.platform == "GitHub" {

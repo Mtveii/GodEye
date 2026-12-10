@@ -78,10 +78,14 @@ fn loads_source_registry() {
 fn marks_unavailable_sources() {
     let cfg = config();
     let sources = sources::load("src/sources.yaml").unwrap();
-    let paid = sources.iter().find(|s| s.access == "paid").unwrap();
+    assert!(
+        !sources.iter().any(|s| s.access == "paid"),
+        "в реестре не должно быть платных источников"
+    );
+    let login = sources.iter().find(|s| s.access == "login").unwrap();
     let tor = sources.iter().find(|s| s.access == "tor").unwrap();
     let free = sources.iter().find(|s| s.access == "free").unwrap();
-    assert!(sources::skip_reason(paid, &cfg).is_some());
+    assert!(sources::skip_reason(login, &cfg).is_some());
     assert!(sources::skip_reason(tor, &cfg).is_some());
     assert!(sources::skip_reason(free, &cfg).is_none());
 }
@@ -220,4 +224,25 @@ fn validates_configuration_bounds() {
     cfg.sources_path = "src/sources.yaml".to_string();
     cfg.tor_enabled = true;
     assert!(cfg.validate().is_err());
+}
+
+#[test]
+fn report_shows_only_found_data() {
+    let mut report = godeye::models::Report::new(vec![Seed {
+        kind: "tg".to_string(),
+        value: "test_user".to_string(),
+        normalized: "test_user".to_string(),
+    }]);
+    report
+        .sources_skipped
+        .insert("pimEyes".to_string(), "нужен платный ключ".to_string());
+    report.findings.push(
+        Finding::new("tme_public_preview", "telegram")
+            .with_url("https://t.me/s/test_user", "Telegram: @test_user"),
+    );
+    let markdown = godeye::report::markdown(&report);
+    assert!(markdown.contains("Telegram: @test_user"));
+    assert!(!markdown.contains("нужен платный ключ"));
+    assert!(!markdown.contains("не проверено"));
+    assert!(!markdown.contains("Sources not checked"));
 }
