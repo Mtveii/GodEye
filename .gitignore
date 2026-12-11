@@ -1,6 +1,7 @@
 /target
 /.env
 /.env.*
+/test
 !/.env.example
 *.log
 *.tmp
