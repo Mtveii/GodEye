@@ -19,16 +19,22 @@ use tokio::time::sleep;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-const HELP: &str = "GodEye — OSINT по открытым источникам.\n\
-/scan <номер, @ник, email, имя> — запустить поиск\n\
-/scan — затем отправить сиды следующим сообщением\n\
-Можно приложить фото: оно будет использовано как эталон\n\
-/report — повторить последний отчёт\n\
-/level 1|2|3 — уровень поиска (1 — только надёжное, 3 — всё, включая неточное)\n\
-/menu — меню всех функций\n\
+const HELP: &str = "<b>GodEye — справка</b>\n\n\
+<b>Как искать</b>\n\
+/scan номер, @ник, email или имя — сразу к выбору точности\n\
+/scan — бот ждёт сиды следующим сообщением\n\
+Фото можно приложить как эталон для сверки\n\n\
+<b>Точность</b>\n\
+1 — только проверенное, одним сообщением\n\
+2 — скорее всего, выше 50%\n\
+3 — всё, от 10% и выше\n\
+/level 1|2|3 — сменить уровень по умолчанию\n\n\
+<b>Прочее</b>\n\
+/menu — меню кнопками\n\
+/report — последний отчёт\n\
 /purge — очистить состояние\n\
-/help — эта справка\n\
-Данные не сохраняются. Используйте только законно.";
+/help — эта справка\n\n\
+Данные не сохраняются. Только законное использование.";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -164,7 +170,18 @@ async fn main() -> anyhow::Result<()> {
             };
 
             if text.starts_with("/start") || text.starts_with("/menu") {
-                send_menu(&client, &cfg, chat_id, "GodEye — выберите функцию:").await;
+                send_menu(
+                    &client,
+                    &cfg,
+                    chat_id,
+                    "<b>GodEye</b> — поиск по открытым источникам\n\n\
+Порядок работы:\n\
+1. Нажмите «Сканировать» или /scan и отправьте сиды\n\
+2. Выберите точность 1, 2 или 3\n\
+3. Получите отчёт\n\n\
+Кнопки ниже — все функции бота.",
+                )
+                .await;
                 continue;
             }
             if text.starts_with("/help") {
@@ -173,6 +190,7 @@ async fn main() -> anyhow::Result<()> {
             }
             if text.starts_with("/purge") {
                 state.awaiting.remove(&chat_id);
+                state.pending.remove(&chat_id);
                 state.last_report.remove(&chat_id);
                 state.last_seeds.remove(&chat_id);
                 send_message(&client, &cfg, chat_id, "Состояние очищено").await;
@@ -217,49 +235,13 @@ async fn main() -> anyhow::Result<()> {
                     )
                     .await;
                 } else {
-                    run_scan(
-                        &client,
-                        &cfg,
-                        &sources,
-                        args,
-                        photo,
-                        &mut ScanSession {
-                            chat_id,
-                            level: state
-                                .levels
-                                .get(&chat_id)
-                                .copied()
-                                .unwrap_or(cfg.search_level),
-                            last_report: &mut state.last_report,
-                            last_seeds: &mut state.last_seeds,
-                            ask_accuracy: true,
-                        },
-                    )
-                    .await;
+                    request_level(&client, &cfg, &mut state, chat_id, args, photo).await;
                 }
                 continue;
             }
             if let Some(stored_photo) = state.awaiting.remove(&chat_id) {
                 let chosen = photo.or(stored_photo);
-                run_scan(
-                    &client,
-                    &cfg,
-                    &sources,
-                    &text,
-                    chosen,
-                    &mut ScanSession {
-                        chat_id,
-                        level: state
-                            .levels
-                            .get(&chat_id)
-                            .copied()
-                            .unwrap_or(cfg.search_level),
-                        last_report: &mut state.last_report,
-                        last_seeds: &mut state.last_seeds,
-                        ask_accuracy: true,
-                    },
-                )
-                .await;
+                request_level(&client, &cfg, &mut state, chat_id, &text, chosen).await;
                 continue;
             }
             if photo.is_some() {
@@ -328,19 +310,23 @@ fn menu_keyboard() -> Value {
 }
 
 fn accuracy_keyboard(level: u8) -> Value {
-    let mark = |value: u8| {
+    let label = |value: u8, text: &str| {
         if value == level {
-            format!("[{}]", value)
+            format!("• {}", text)
         } else {
-            value.to_string()
+            text.to_string()
         }
     };
     json!({
-        "inline_keyboard": [[
-            {"text": mark(1), "callback_data": "acc_1"},
-            {"text": mark(2), "callback_data": "acc_2"},
-            {"text": mark(3), "callback_data": "acc_3"}
-        ]]
+        "inline_keyboard": [
+            [
+                {"text": label(1, "1 — точно"), "callback_data": "acc_1"},
+                {"text": label(2, "2 — вероятно"), "callback_data": "acc_2"}
+            ],
+            [
+                {"text": label(3, "3 — всё подряд"), "callback_data": "acc_3"}
+            ]
+        ]
     })
 }
 
@@ -348,7 +334,12 @@ async fn send_accuracy_prompt(client: &Client, cfg: &Config, chat_id: i64, level
     let url = format!("https://api.telegram.org/bot{}/sendMessage", cfg.bot_token);
     let body = json!({
         "chat_id": chat_id,
-        "text": format!("Точность поиска? Сейчас: уровень {}", level),
+        "parse_mode": "HTML",
+        "text": "<b>Шаг 1 из 2 — выберите точность</b>\n\n\
+    <b>1</b> — только проверенное, одним сообщением\n\
+    <b>2</b> — «скорее всего», уверенность выше 50%\n\
+    <b>3</b> — всё, даже неточное, от 10%\n\n\
+    После выбора начну поиск.",
         "reply_markup": accuracy_keyboard(level)
     });
     if let Err(error) = client.post(&url).json(&body).send().await {
@@ -356,10 +347,38 @@ async fn send_accuracy_prompt(client: &Client, cfg: &Config, chat_id: i64, level
     }
 }
 
+async fn request_level(
+    client: &Client,
+    cfg: &Config,
+    state: &mut BotState,
+    chat_id: i64,
+    text: &str,
+    photo: Option<Vec<u8>>,
+) {
+    if normalize::parse_seeds(text, photo.as_deref()).is_empty() {
+        send_message(
+            client,
+            cfg,
+            chat_id,
+            "Не распознал идентификаторы. Пример: /scan +79001234567 @user mail@example.com Иван Иванов",
+        )
+        .await;
+        return;
+    }
+    state.pending.insert(chat_id, (text.to_string(), photo));
+    let level = state
+        .levels
+        .get(&chat_id)
+        .copied()
+        .unwrap_or(cfg.search_level);
+    send_accuracy_prompt(client, cfg, chat_id, level).await;
+}
+
 async fn send_menu(client: &Client, cfg: &Config, chat_id: i64, text: &str) {
     let url = format!("https://api.telegram.org/bot{}/sendMessage", cfg.bot_token);
     let body = json!({
         "chat_id": chat_id,
+        "parse_mode": "HTML",
         "text": text,
         "reply_markup": menu_keyboard()
     });
@@ -438,14 +457,14 @@ async fn handle_callback(
             if let Some(level) = data.strip_prefix("acc_").and_then(|v| v.parse::<u8>().ok()) {
                 if (1..=3).contains(&level) {
                     state.levels.insert(chat_id, level);
-                    send_message(
-                        client,
-                        cfg,
-                        chat_id,
-                        &format!("Точность: уровень {}", level),
-                    )
-                    .await;
-                    if let Some((text, photo)) = state.last_seeds.get(&chat_id).cloned() {
+                    if let Some((text, photo)) = state.pending.remove(&chat_id) {
+                        send_message(
+                            client,
+                            cfg,
+                            chat_id,
+                            &format!("Уровень {}. Начинаю поиск…", level),
+                        )
+                        .await;
                         run_scan(
                             client,
                             cfg,
@@ -457,8 +476,15 @@ async fn handle_callback(
                                 level,
                                 last_report: &mut state.last_report,
                                 last_seeds: &mut state.last_seeds,
-                                ask_accuracy: false,
                             },
+                        )
+                        .await;
+                    } else {
+                        send_message(
+                            client,
+                            cfg,
+                            chat_id,
+                            &format!("Уровень {} сохранён для следующего /scan", level),
                         )
                         .await;
                     }
@@ -480,6 +506,7 @@ fn log_error(cfg: &Config, context: &str, error: &dyn std::fmt::Display) {
 #[derive(Default)]
 struct BotState {
     awaiting: HashMap<i64, Option<Vec<u8>>>,
+    pending: HashMap<i64, (String, Option<Vec<u8>>)>,
     last_report: HashMap<i64, String>,
     levels: HashMap<i64, u8>,
     last_seeds: HashMap<i64, (String, Option<Vec<u8>>)>,
@@ -488,7 +515,6 @@ struct BotState {
 struct ScanSession<'a> {
     chat_id: i64,
     level: u8,
-    ask_accuracy: bool,
     last_report: &'a mut HashMap<i64, String>,
     last_seeds: &'a mut HashMap<i64, (String, Option<Vec<u8>>)>,
 }
@@ -536,9 +562,6 @@ async fn run_scan(
         }
     }
     session.last_report.insert(chat_id, html);
-    if session.ask_accuracy {
-        send_accuracy_prompt(client, cfg, chat_id, level).await;
-    }
     let json = result.to_json();
     send_document(
         client,
@@ -549,11 +572,6 @@ async fn run_scan(
         "JSON report",
     )
     .await;
-    if let Ok(png) = report::graph_png(&result, &result.candidates) {
-        send_photo(client, cfg, chat_id, &png).await;
-    } else {
-        warn!("не удалось отрендерить граф");
-    }
 }
 
 fn chunks(text: &str, limit: usize) -> Vec<String> {
@@ -625,19 +643,5 @@ async fn send_document(
         );
     if let Err(error) = client.post(&url).multipart(form).send().await {
         log_error(cfg, "sendDocument", &error);
-    }
-}
-
-async fn send_photo(client: &Client, cfg: &Config, chat_id: i64, bytes: &[u8]) {
-    let url = format!("https://api.telegram.org/bot{}/sendPhoto", cfg.bot_token);
-    let form = reqwest::multipart::Form::new()
-        .text("chat_id", chat_id.to_string())
-        .text("caption", "GodEye link graph")
-        .part(
-            "photo",
-            Part::bytes(bytes.to_vec()).file_name("graph.png".to_string()),
-        );
-    if let Err(error) = client.post(&url).multipart(form).send().await {
-        log_error(cfg, "sendPhoto", &error);
     }
 }

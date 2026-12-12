@@ -64,6 +64,23 @@ pub struct Candidate {
     pub conflicts: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ProfileAttribute {
+    pub value: String,
+    pub confidence: f64,
+    pub sources: usize,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Profile {
+    pub names: Vec<ProfileAttribute>,
+    pub phones: Vec<ProfileAttribute>,
+    pub cities: Vec<ProfileAttribute>,
+    pub emails: Vec<ProfileAttribute>,
+    pub birthdays: Vec<ProfileAttribute>,
+    pub usernames: Vec<ProfileAttribute>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Report {
     pub seeds: Vec<Seed>,
@@ -72,6 +89,7 @@ pub struct Report {
     pub sources_checked: Vec<String>,
     pub sources_skipped: HashMap<String, String>,
     pub level: u8,
+    pub profile: Profile,
     pub generated_at: String,
     pub warnings: Vec<String>,
 }
@@ -85,6 +103,7 @@ impl Report {
             sources_checked: Vec::new(),
             sources_skipped: HashMap::new(),
             level,
+            profile: Profile::default(),
             generated_at: Utc::now().to_rfc3339(),
             warnings: Vec::new(),
         }

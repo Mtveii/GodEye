@@ -1,8 +1,4 @@
-use std::io::{Read, Write};
-
-use plotters::prelude::*;
-
-use crate::models::{Candidate, Report};
+use crate::models::{Profile, Report};
 
 pub fn markdown(report: &Report) -> String {
     let mut out = String::new();
@@ -23,7 +19,33 @@ pub fn markdown(report: &Report) -> String {
         report.findings.len()
     ));
 
-    out.push_str("## Все находки\n");
+    out.push_str("## Вероятный профиль\n");
+    let mut profile_rows: Vec<(String, String)> = Vec::new();
+    for (label, values) in [
+        ("Имя", &report.profile.names),
+        ("Телефон", &report.profile.phones),
+        ("Город", &report.profile.cities),
+        ("Почта", &report.profile.emails),
+        ("Дата рождения", &report.profile.birthdays),
+        ("Логин", &report.profile.usernames),
+    ] {
+        if let Some(first) = values.first() {
+            profile_rows.push((
+                label.to_string(),
+                format!(
+                    "{} ({:.2}, источников: {})",
+                    first.value, first.confidence, first.sources
+                ),
+            ));
+        }
+    }
+    if profile_rows.is_empty() {
+        out.push_str("Не выделено.\n");
+    }
+    for (label, value) in profile_rows {
+        out.push_str(&format!("- {}: {}\n", label, value));
+    }
+    out.push_str("\n## Все находки\n");
     if report.findings.is_empty() {
         out.push_str("Не удалось найти ничего по открытым источникам.\n");
     }
@@ -72,11 +94,52 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+fn confidence_word(confidence: f64) -> &'static str {
+    if confidence >= 0.8 {
+        "проверено"
+    } else if confidence >= 0.5 {
+        "вероятно"
+    } else {
+        "неточно"
+    }
+}
+
+fn profile_html(profile: &Profile) -> String {
+    let mut out = String::new();
+    out.push_str("<b>Вероятный профиль</b>\n");
+    let mut any = false;
+    let mut line = |label: &str, values: &[crate::models::ProfileAttribute]| {
+        if let Some(first) = values.first() {
+            out.push_str(&format!(
+                "{}: <b>{}</b> · <i>{}, {} ист.</i>\n",
+                label,
+                escape_html(&first.value),
+                confidence_word(first.confidence),
+                first.sources
+            ));
+            any = true;
+        }
+    };
+    line("Имя", &profile.names);
+    line("Телефон", &profile.phones);
+    line("Город", &profile.cities);
+    line("Почта", &profile.emails);
+    line("Дата рождения", &profile.birthdays);
+    line("Логин", &profile.usernames);
+    if !any {
+        out.push_str("Не удалось выделить имя, телефон или город.\n");
+    }
+    out.push('\n');
+    out
+}
+
 fn level_one_html(report: &Report) -> String {
     let mut out = String::new();
-    out.push_str("<b>GodEye</b> | уровень 1 | проверенная информация\n");
+    out.push_str("<b>GodEye — уровень 1</b>\n");
+    out.push_str("<i>только проверенное, одним сообщением</i>\n\n");
+    out.push_str(&profile_html(&report.profile));
     out.push_str(&format!(
-        "Сиды: {}\n\n",
+        "<b>Запрос:</b> {}\n\n",
         escape_html(
             &report
                 .seeds
@@ -90,24 +153,23 @@ fn level_one_html(report: &Report) -> String {
         out.push_str("Достоверной информации не найдено.\n");
         return out;
     }
-    for finding in &report.findings {
+    out.push_str("<b>Найденное</b>\n");
+    for (index, finding) in report.findings.iter().enumerate() {
         let label = if finding.platform.is_empty() {
             &finding.source_id
         } else {
             &finding.platform
         };
         let snippet: String = finding.snippet.chars().take(90).collect();
+        let title = format!("{}. {}", index + 1, label);
         let line = if finding.url.is_empty() {
-            format!(
-                "- <b>{}</b>: {}\n",
-                escape_html(label),
-                escape_html(&snippet)
-            )
+            format!("{}\n   {}\n\n", escape_html(&title), escape_html(&snippet))
         } else {
             format!(
-                "- <a href=\"{}\"><b>{}</b></a>: {}\n",
+                "<a href=\"{}\">{}</a> · <i>{}</i>\n   {}\n\n",
                 escape_html(&finding.url),
-                escape_html(label),
+                escape_html(&title),
+                confidence_word(finding.confidence),
                 escape_html(&snippet)
             )
         };
@@ -124,13 +186,11 @@ pub fn telegram_html(report: &Report) -> String {
         return level_one_html(report);
     }
     let mut out = String::new();
+    out.push_str(&format!("<b>GodEye — уровень {}</b>\n", report.level));
+    out.push_str(&format!("<i>найдено: {}</i>\n\n", report.findings.len()));
+    out.push_str(&profile_html(&report.profile));
     out.push_str(&format!(
-        "<b>GodEye</b> | уровень {} | находок: {}\n",
-        report.level,
-        report.findings.len()
-    ));
-    out.push_str(&format!(
-        "Сиды: {}\n\n",
+        "<b>Запрос:</b> {}\n\n",
         escape_html(
             &report
                 .seeds
@@ -140,41 +200,49 @@ pub fn telegram_html(report: &Report) -> String {
                 .join(", ")
         )
     ));
-    out.push_str("<b>Найденное:</b>\n");
+    out.push_str("<b>Найденное</b>\n");
     if report.findings.is_empty() {
         out.push_str("По открытым источникам ничего не найдено.\n");
     }
-    for finding in &report.findings {
+    for (index, finding) in report.findings.iter().enumerate() {
         let label = if finding.platform.is_empty() {
             &finding.source_id
         } else {
             &finding.platform
         };
-        let mut text = label.clone();
-        if !finding.snippet.is_empty() {
-            let snippet: String = finding.snippet.chars().take(140).collect();
-            text.push_str(": ");
-            text.push_str(&snippet);
-        }
-        let safe = escape_html(&text);
-        if finding.url.is_empty() {
-            out.push_str(&format!("- {} ({:.2})\n", safe, finding.confidence));
+        let title = format!("{}. {}", index + 1, label);
+        let snippet: String = finding.snippet.chars().take(120).collect();
+        let head = if finding.url.is_empty() {
+            escape_html(&title)
         } else {
-            out.push_str(&format!(
-                "- <a href=\"{}\">{}</a> ({:.2})\n",
+            format!(
+                "<a href=\"{}\">{}</a>",
                 escape_html(&finding.url),
-                safe,
-                finding.confidence
-            ));
+                escape_html(&title)
+            )
+        };
+        out.push_str(&format!(
+            "{} · <i>{}</i> · {}\n",
+            head,
+            escape_html(&finding.category),
+            confidence_word(finding.confidence)
+        ));
+        if !snippet.is_empty() {
+            out.push_str(&format!("   {}\n", escape_html(&snippet)));
         }
+        out.push('\n');
     }
     if !report.candidates.is_empty() {
-        out.push_str("\n<b>Связанные профили:</b>\n");
+        out.push_str("<b>Связанные профили</b>\n");
         for candidate in &report.candidates {
             out.push_str(&format!(
-                "\n<b>Профиль {}</b> — уверенность {:.2}\n",
-                candidate.id, candidate.confidence
+                "\n<b>Профиль {}</b> — {}\n",
+                candidate.id,
+                confidence_word(candidate.confidence)
             ));
+            for conflict in &candidate.conflicts {
+                out.push_str(&format!("несоответствие: {}\n", escape_html(conflict)));
+            }
             for account in &candidate.accounts {
                 let label = if account.platform.is_empty() {
                     &account.source_id
@@ -182,10 +250,10 @@ pub fn telegram_html(report: &Report) -> String {
                     &account.platform
                 };
                 if account.url.is_empty() {
-                    out.push_str(&format!("- {}\n", escape_html(label)));
+                    out.push_str(&format!("• {}\n", escape_html(label)));
                 } else {
                     out.push_str(&format!(
-                        "- <a href=\"{}\">{}</a>\n",
+                        "• <a href=\"{}\">{}</a>\n",
                         escape_html(&account.url),
                         escape_html(label)
                     ));
@@ -194,70 +262,4 @@ pub fn telegram_html(report: &Report) -> String {
         }
     }
     out
-}
-
-pub fn graph_png(report: &Report, candidates: &[Candidate]) -> anyhow::Result<Vec<u8>> {
-    let path = "/tmp/godeye_graph.png";
-    let area = BitMapBackend::new(path, (1100, 760)).into_drawing_area();
-    area.fill(&WHITE)?;
-    area.draw(&Text::new(
-        format!("GodEye graph — {} candidates", candidates.len()),
-        (30, 25),
-        ("sans-serif", 22).into_font(),
-    ))?;
-    let nodes = report.seeds.len() + candidates.len();
-    let radius = 260.0;
-    let cx = 550.0;
-    let cy = 420.0;
-    let mut points: Vec<(i32, i32)> = Vec::new();
-    for i in 0..nodes {
-        let angle = std::f64::consts::TAU * i as f64 / nodes.max(1) as f64;
-        points.push((
-            (cx + radius * angle.cos()) as i32,
-            (cy + radius * angle.sin()) as i32,
-        ));
-    }
-    for (i, seed) in report.seeds.iter().enumerate() {
-        for (j, candidate) in candidates.iter().enumerate() {
-            let hit = candidate
-                .identifiers
-                .values()
-                .flatten()
-                .any(|v| v == &seed.normalized);
-            if hit {
-                let from = points[i];
-                let to = points[report.seeds.len() + j];
-                area.draw(&PathElement::new(vec![from, to], BLUE))?;
-            }
-        }
-    }
-    for (i, seed) in report.seeds.iter().enumerate() {
-        let p = points[i];
-        area.draw(&Circle::new(p, 11, ShapeStyle::from(&RED).filled()))?;
-        area.draw(&Text::new(
-            seed.kind.clone(),
-            (p.0 + 14, p.1 - 8),
-            ("sans-serif", 13).into_font(),
-        ))?;
-    }
-    for (j, candidate) in candidates.iter().enumerate() {
-        let p = points[report.seeds.len() + j];
-        area.draw(&Circle::new(p, 11, ShapeStyle::from(&GREEN).filled()))?;
-        area.draw(&Text::new(
-            format!("#{} {:.2}", candidate.id, candidate.confidence),
-            (p.0 + 14, p.1 - 8),
-            ("sans-serif", 13).into_font(),
-        ))?;
-    }
-    area.present()?;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)?.read_to_end(&mut bytes)?;
-    Ok(bytes)
-}
-
-pub fn write_report_files(report: &Report) -> anyhow::Result<(String, Vec<u8>)> {
-    let json = report.to_json();
-    let mut file = std::fs::File::create("/tmp/godeye_report.json")?;
-    file.write_all(json.as_bytes())?;
-    Ok((json, graph_png(report, &report.candidates)?))
 }

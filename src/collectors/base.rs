@@ -59,6 +59,15 @@ fn http_cache() -> &'static HttpCache {
     HTTP_CACHE.get_or_init(Default::default)
 }
 
+pub fn cached_body(url: &str) -> Option<String> {
+    let cache = http_cache().lock().ok()?;
+    let response = cache.get(url)?;
+    if !response.ok {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&response.body).into_owned())
+}
+
 pub async fn fetch_raw(
     client: &Client,
     cfg: &Config,

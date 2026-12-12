@@ -12,7 +12,7 @@ use crate::{
     config::Config,
     correlator, face,
     models::{Finding, Report, Seed},
-    normalize,
+    normalize, profiler,
     sources::{self, SourceSpec},
     verifier,
 };
@@ -224,6 +224,7 @@ pub async fn scan(
         }
     }
 
+    report.profile = profiler::build_profile(&report.findings);
     report.findings = dedupe_by_resource(report.findings);
     report
         .findings

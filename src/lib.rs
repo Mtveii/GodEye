@@ -5,6 +5,7 @@ pub mod engine;
 pub mod face;
 pub mod models;
 pub mod normalize;
+pub mod profiler;
 pub mod report;
 pub mod sources;
 pub mod verifier;
