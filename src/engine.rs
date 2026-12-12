@@ -101,23 +101,51 @@ pub async fn scan(
             let collected = collected.clone();
             tasks.spawn(async move {
                 let _permit = semaphore.acquire().await.unwrap();
+                let started = Instant::now();
                 let findings =
                     collectors::dispatch(&collector, &client, &cfg, &group, &seeds).await;
+                tracing::info!(
+                    "collector {}: {:?}, {} findings",
+                    collector,
+                    started.elapsed(),
+                    findings.len()
+                );
                 if let Ok(mut guard) = collected.lock() {
                     guard.extend(findings);
                 }
             });
         }
+        let registry_client = client.clone();
+        let registry_cfg = cfg.clone();
+        let registry_seeds = seeds.clone();
+        let registry_collected = collected.clone();
+        let registry_semaphore = semaphore.clone();
+        tasks.spawn(async move {
+            let _permit = registry_semaphore.acquire().await.unwrap();
+            let started = Instant::now();
+            let registry = collectors::registry::run(
+                &registry_client,
+                &registry_cfg,
+                &available,
+                &registry_seeds,
+                level,
+            )
+            .await;
+            tracing::info!(
+                "registry: {:?}, {} findings",
+                started.elapsed(),
+                registry.len()
+            );
+            if let Ok(mut guard) = registry_collected.lock() {
+                guard.extend(registry);
+            }
+        });
         while let Some(result) = tasks.join_next().await {
             if let Err(error) = result {
                 if let Ok(mut guard) = errors.lock() {
                     guard.push(format!("collector error: {}", error));
                 }
             }
-        }
-        let registry = collectors::registry::run(&client, &cfg, &available, &seeds, level).await;
-        if let Ok(mut guard) = collected.lock() {
-            guard.extend(registry);
         }
     };
 
@@ -140,7 +168,14 @@ pub async fn scan(
     let minimum = min_confidence(level);
     findings.retain(|finding| finding.confidence >= minimum);
 
+    let verify_started = Instant::now();
     let (verified, dropped) = verifier::verify(&client, &cfg, findings).await;
+    tracing::info!(
+        "verification: {:?}, {} verified, {} dropped",
+        verify_started.elapsed(),
+        verified.len(),
+        dropped
+    );
     if dropped > 0 {
         report.warnings.push(format!(
             "Отброшено нерабочих или «не найдено» ссылок: {}",

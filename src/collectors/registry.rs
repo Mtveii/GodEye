@@ -23,10 +23,15 @@ pub async fn run(
         2 => 4,
         _ => u32::MAX,
     };
+    let max_sources = match level {
+        1 => 8,
+        2 => 20,
+        _ => 40,
+    };
     let max_launched = match level {
-        1 => 300,
-        2 => 600,
-        _ => 800,
+        1 => 16,
+        2 => 40,
+        _ => 80,
     };
     let mut selected: Vec<SourceSpec> = sources
         .iter()
@@ -34,15 +39,16 @@ pub async fn run(
             source.enabled
                 && source.priority <= max_priority
                 && source.access == "free"
-                && source
-                    .inputs
-                    .iter()
-                    .any(|input| seeds.iter().any(|seed| &seed.kind == input))
+                && source.inputs.iter().any(|input| {
+                    seeds.iter().any(|seed| {
+                        &seed.kind == input || (input == "username" && seed.kind == "tg")
+                    })
+                })
         })
         .cloned()
         .collect();
     selected.sort_by_key(|source| source.priority);
-    selected.truncate(cfg.max_registry_dorks);
+    selected.truncate(cfg.max_registry_dorks.min(max_sources));
 
     let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent));
     let client = Arc::new(client.clone());
@@ -67,8 +73,8 @@ pub async fn run(
             }
             queries.truncate(match level {
                 1 => 1,
-                2 => 2,
-                _ => 3,
+                2 => 1,
+                _ => 2,
             });
             for query in queries {
                 if launched >= max_launched {

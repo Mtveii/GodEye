@@ -1,10 +1,10 @@
 use std::{collections::HashMap, sync::Arc};
 
-use reqwest::{header::CONTENT_TYPE, Client};
+use reqwest::Client;
 use scraper::{Html, Selector};
 use tokio::{sync::Semaphore, task::JoinSet};
 
-use crate::{config::Config, models::Finding};
+use crate::{collectors::base, config::Config, models::Finding};
 
 const TITLE_SIGNALS: &[&str] = &[
     "404",
@@ -88,26 +88,14 @@ fn parsed_info(html: &str) -> String {
 }
 
 async fn verify_url(client: &Client, cfg: &Config, url: &str) -> Option<(bool, String)> {
-    let response = client
-        .get(url)
-        .header("User-Agent", &cfg.user_agent)
-        .timeout(std::time::Duration::from_secs(3))
-        .send()
-        .await
-        .ok()?;
-    if !response.status().is_success() {
+    let cached = base::fetch_raw(client, cfg, url, 2).await?;
+    if !cached.ok {
         return Some((false, String::new()));
     }
-    let content_type = response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default()
-        .to_string();
-    if content_type.starts_with("image/") {
+    if cached.content_type.starts_with("image/") {
         return Some((true, String::new()));
     }
-    let html = response.text().await.ok()?;
+    let html = String::from_utf8_lossy(&cached.body);
     if is_not_found_page(&html) {
         return Some((false, String::new()));
     }

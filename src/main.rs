@@ -67,7 +67,10 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
-    let client = Client::builder().build()?;
+    let client = Client::builder()
+        .pool_max_idle_per_host(32)
+        .http2_adaptive_window(true)
+        .build()?;
     set_commands(&client, &cfg).await;
 
     let args: Vec<String> = std::env::args().collect();

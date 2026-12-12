@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use reqwest::Client;
 use tokio::{sync::Semaphore, task::JoinSet};
@@ -8,6 +8,8 @@ use crate::{
     models::{Finding, Seed},
     sources::SourceSpec,
 };
+
+use super::base;
 
 const SITES: &[(&str, &str)] = &[
     ("GitHub", "https://github.com/{}"),
@@ -152,14 +154,10 @@ const TRUSTED: &[&str] = &[
     "Stack Exchange",
 ];
 
-async fn exists_fast(client: &Client, url: &str, name: &str) -> bool {
-    match client.get(url).timeout(Duration::from_secs(2)).send().await {
-        Ok(response) if response.status().is_success() => match response.text().await {
-            Ok(body) => body.to_lowercase().contains(&name.to_lowercase()),
-            Err(_) => false,
-        },
-        Ok(_) => false,
-        Err(_) => false,
+async fn exists_fast(client: &Client, cfg: &Config, url: &str, name: &str) -> bool {
+    match base::fetch_once(client, cfg, url, 1).await {
+        Some(body) => body.to_lowercase().contains(&name.to_lowercase()),
+        None => false,
     }
 }
 
@@ -177,6 +175,7 @@ pub async fn run(
     if names.is_empty() {
         return Vec::new();
     }
+    let cfg = Arc::new(cfg.clone());
     let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent));
     let client = Arc::new(client.clone());
     let mut tasks = JoinSet::new();
@@ -188,10 +187,11 @@ pub async fn run(
             let name = name.clone();
             let url = pattern.replace("{}", &name);
             let client = client.clone();
+            let cfg = cfg.clone();
             let semaphore = semaphore.clone();
             tasks.spawn(async move {
                 let _permit = semaphore.acquire().await.unwrap();
-                if exists_fast(&client, &url, &name).await {
+                if exists_fast(&client, &cfg, &url, &name).await {
                     let source_id = format!(
                         "site_{}",
                         platform.to_lowercase().replace([' ', '.', '/'], "_")

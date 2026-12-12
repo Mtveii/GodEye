@@ -12,6 +12,7 @@ pub struct Config {
     pub face_match_enabled: bool,
     pub face_match_threshold: u32,
     pub max_registry_dorks: usize,
+    pub search_fallback: bool,
     pub scan_timeout_secs: u64,
     pub search_level: u8,
     pub tor_enabled: bool,
@@ -62,6 +63,9 @@ impl Config {
         let max_concurrent = parse_or("MAX_CONCURRENT", 32, &mut errors);
         let request_timeout = parse_or("REQUEST_TIMEOUT", 8, &mut errors);
         let max_retries = parse_or("MAX_RETRIES", 1, &mut errors);
+        let search_fallback = env::var("SEARCH_FALLBACK")
+            .map(|x| x.eq_ignore_ascii_case("true"))
+            .unwrap_or(true);
         let scan_timeout_secs = parse_or("SCAN_TIMEOUT_SECS", 90, &mut errors);
         let face_match_threshold = parse_or("FACE_MATCH_THRESHOLD", 8, &mut errors);
         let max_registry_dorks = parse_or("MAX_REGISTRY_DORKS", 100, &mut errors);
@@ -84,6 +88,7 @@ impl Config {
             face_match_enabled,
             face_match_threshold,
             max_registry_dorks,
+            search_fallback,
             scan_timeout_secs,
             search_level,
             tor_enabled,

@@ -1,4 +1,8 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+    time::Duration,
+};
 
 use reqwest::Client;
 use scraper::{Html, Selector};
@@ -41,7 +45,31 @@ pub async fn fetch(client: &Client, cfg: &Config, url: &str) -> Option<String> {
     None
 }
 
-pub async fn fetch_once(client: &Client, cfg: &Config, url: &str, seconds: u64) -> Option<String> {
+#[derive(Clone)]
+pub struct CachedResponse {
+    pub ok: bool,
+    pub body: Vec<u8>,
+    pub content_type: String,
+}
+
+type HttpCache = Mutex<HashMap<String, CachedResponse>>;
+static HTTP_CACHE: OnceLock<HttpCache> = OnceLock::new();
+
+fn http_cache() -> &'static HttpCache {
+    HTTP_CACHE.get_or_init(Default::default)
+}
+
+pub async fn fetch_raw(
+    client: &Client,
+    cfg: &Config,
+    url: &str,
+    seconds: u64,
+) -> Option<CachedResponse> {
+    if let Ok(cache) = http_cache().lock() {
+        if let Some(hit) = cache.get(url) {
+            return Some(hit.clone());
+        }
+    }
     let response = client
         .get(url)
         .header("User-Agent", &cfg.user_agent)
@@ -49,46 +77,70 @@ pub async fn fetch_once(client: &Client, cfg: &Config, url: &str, seconds: u64) 
         .send()
         .await
         .ok()?;
-    if !response.status().is_success() {
+    let ok = response.status().is_success();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let body = response.bytes().await.ok()?.to_vec();
+    let cached = CachedResponse {
+        ok,
+        body,
+        content_type,
+    };
+    if let Ok(mut cache) = http_cache().lock() {
+        cache.insert(url.to_string(), cached.clone());
+    }
+    Some(cached)
+}
+
+pub async fn fetch_once(client: &Client, cfg: &Config, url: &str, seconds: u64) -> Option<String> {
+    let cached = fetch_raw(client, cfg, url, seconds).await?;
+    if !cached.ok {
         return None;
     }
-    response.text().await.ok()
+    Some(String::from_utf8_lossy(&cached.body).into_owned())
 }
 
 pub async fn fetch_bytes(client: &Client, cfg: &Config, url: &str) -> Option<Vec<u8>> {
-    let response = client
-        .get(url)
-        .header("User-Agent", &cfg.user_agent)
-        .timeout(Duration::from_secs(cfg.request_timeout))
-        .send()
-        .await
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
+    let cached = fetch_raw(client, cfg, url, cfg.request_timeout).await?;
+    if cached.ok {
+        Some(cached.body)
+    } else {
+        None
     }
-    response.bytes().await.ok().map(|bytes| bytes.to_vec())
 }
 
 pub async fn exists(client: &Client, cfg: &Config, url: &str) -> bool {
-    match client
-        .get(url)
-        .header("User-Agent", &cfg.user_agent)
-        .timeout(Duration::from_secs(cfg.request_timeout.min(4)))
-        .send()
+    fetch_raw(client, cfg, url, cfg.request_timeout.min(4))
         .await
-    {
-        Ok(response) => response.status().is_success(),
-        Err(_) => false,
-    }
+        .map(|cached| cached.ok)
+        .unwrap_or(false)
+}
+
+type SearchResult = (String, String);
+type SearchCache = Mutex<HashMap<String, Vec<SearchResult>>>;
+
+static SEARCH_CACHE: OnceLock<SearchCache> = OnceLock::new();
+
+fn search_cache() -> &'static SearchCache {
+    SEARCH_CACHE.get_or_init(Default::default)
 }
 
 pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(String, String)> {
+    if let Ok(cache) = search_cache().lock() {
+        if let Some(hit) = cache.get(query) {
+            return hit.clone();
+        }
+    }
     let mut all = Vec::new();
     let ddg = format!(
         "https://html.duckduckgo.com/html/?q={}",
         urlencoding::encode(query)
     );
-    if let Some(html) = fetch_once(client, cfg, &ddg, 3).await {
+    if let Some(html) = fetch_once(client, cfg, &ddg, 1).await {
         let doc = Html::parse_document(&html);
         if let Ok(selector) = Selector::parse("a.result__a") {
             for element in doc.select(&selector) {
@@ -107,12 +159,12 @@ pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(St
             }
         }
     }
-    if all.is_empty() {
+    if all.is_empty() && cfg.search_fallback {
         let bing = format!(
             "https://www.bing.com/search?q={}",
             urlencoding::encode(query)
         );
-        if let Some(html) = fetch_once(client, cfg, &bing, 3).await {
+        if let Some(html) = fetch_once(client, cfg, &bing, 1).await {
             let doc = Html::parse_document(&html);
             if let Ok(selector) = Selector::parse("li.b_algo h2 a") {
                 for element in doc.select(&selector) {
@@ -126,6 +178,9 @@ pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(St
         }
     }
     all.truncate(10);
+    if let Ok(mut cache) = search_cache().lock() {
+        cache.insert(query.to_string(), all.clone());
+    }
     all
 }
 
