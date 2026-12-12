@@ -1,8 +1,40 @@
+use std::{net::Ipv4Addr, sync::OnceLock};
+
 use md5::Md5;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 
 use crate::models::Seed;
+
+fn email_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"[\w.+-]+@[\w-]+\.[\w.-]+").unwrap())
+}
+
+fn username_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?:^|\s)@([A-Za-z0-9_]{4,32})\b").unwrap())
+}
+
+fn tg_url_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"t\.me/([A-Za-z0-9_]{4,32})").unwrap())
+}
+
+fn phone_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?:\+?7|8)?[\s\-()]*\d[\d\s\-()]{9,14}").unwrap())
+}
+
+fn domain_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b").unwrap())
+}
+
+fn ip_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap())
+}
 
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
@@ -55,42 +87,39 @@ pub fn parse_seeds(text: &str, photo: Option<&[u8]>) -> Vec<Seed> {
         }
     };
 
-    let email_re = Regex::new(r"[\w.+-]+@[\w-]+\.[\w.-]+").unwrap();
-    let username_re = Regex::new(r"(?:^|\s)@([A-Za-z0-9_]{4,32})\b").unwrap();
-    let tg_url_re = Regex::new(r"t\.me/([A-Za-z0-9_]{4,32})").unwrap();
-    let phone_re = Regex::new(r"(?:\+?7|8)?[\s\-()]*\d[\d\s\-()]{9,14}").unwrap();
-    let domain_re = Regex::new(r"\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b").unwrap();
-    let ip_re = Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b").unwrap();
-
     let mut leftover = text.to_string();
-    for mat in email_re.find_iter(text) {
-        let value = mat.as_str().to_lowercase();
-        add("email", value.clone());
-        leftover = leftover.replace(&value, " ");
+    for mat in email_re().find_iter(text) {
+        let raw = mat.as_str();
+        let value = raw.to_lowercase();
+        add("email", value);
+        leftover = leftover.replace(raw, " ");
     }
-    for cap in username_re.captures_iter(text) {
+    for cap in username_re().captures_iter(text) {
         let value = normalize_username(&cap[1]);
-        add("tg", value.clone());
-        leftover = leftover.replace(&format!("@{}", value), " ");
+        add("tg", value);
+        leftover = leftover.replace(cap[0].trim(), " ");
     }
-    for cap in tg_url_re.captures_iter(text) {
+    for cap in tg_url_re().captures_iter(text) {
         let value = normalize_username(&cap[1]);
-        add("tg", value.clone());
+        add("tg", value);
         leftover = leftover.replace(&cap[0], " ");
     }
-    for mat in phone_re.find_iter(text) {
+    for mat in phone_re().find_iter(text) {
         let value = normalize_phone(mat.as_str());
         if value.len() >= 8 {
             add("phone", value);
         }
         leftover = leftover.replace(mat.as_str(), " ");
     }
-    for mat in ip_re.find_iter(text) {
-        add("ip", mat.as_str().to_string());
-        leftover = leftover.replace(mat.as_str(), " ");
+    for mat in ip_re().find_iter(text) {
+        if mat.as_str().parse::<Ipv4Addr>().is_ok() {
+            add("ip", mat.as_str().to_string());
+            leftover = leftover.replace(mat.as_str(), " ");
+        }
     }
-    for mat in domain_re.find_iter(&leftover.clone()) {
-        add("domain", mat.as_str().to_lowercase());
+    let leftover_lower = leftover.to_lowercase();
+    for mat in domain_re().find_iter(&leftover_lower) {
+        add("domain", mat.as_str().to_string());
         leftover = leftover.replace(mat.as_str(), " ");
     }
     let name: String = leftover.split_whitespace().collect::<Vec<_>>().join(" ");

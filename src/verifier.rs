@@ -145,10 +145,21 @@ pub async fn verify(
             Some((true, info)) => {
                 if !info.is_empty() {
                     for finding in &mut findings {
-                        finding.snippet = format!("{} — {}", finding.snippet, info)
-                            .chars()
-                            .take(300)
-                            .collect();
+                        let combined = if finding.snippet.is_empty()
+                            || finding.snippet.ends_with(" profile")
+                        {
+                            info.clone()
+                        } else if finding.snippet.contains(info) || info.contains(&finding.snippet)
+                        {
+                            if info.len() > finding.snippet.len() {
+                                info.clone()
+                            } else {
+                                finding.snippet.clone()
+                            }
+                        } else {
+                            format!("{} — {}", finding.snippet, info)
+                        };
+                        finding.snippet = combined.chars().take(300).collect();
                     }
                 }
                 out.extend(findings);

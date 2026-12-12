@@ -224,7 +224,12 @@ pub async fn scan(
         }
     }
 
-    report.profile = profiler::build_profile(&report.findings);
+    let mut chain = profiler::expand_chain(&client, &cfg, &report.findings, &report.seeds).await;
+    chain.retain(|finding| finding.confidence >= minimum);
+    if !chain.is_empty() {
+        tracing::info!("chain expansion: {} linked pages", chain.len());
+        report.findings.extend(chain);
+    }
     report.findings = dedupe_by_resource(report.findings);
     report
         .findings
@@ -235,6 +240,7 @@ pub async fn scan(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     report.candidates = correlator::merge(report.findings.clone());
+    report.profile = profiler::build_profile(&report.findings, &report.candidates, &report.seeds);
     if report.candidates.is_empty() {
         report.warnings.push(
             "Найдено мало пересекающихся идентификаторов: проверьте источники вручную".to_string(),

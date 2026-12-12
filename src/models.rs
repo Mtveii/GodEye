@@ -69,6 +69,25 @@ pub struct ProfileAttribute {
     pub value: String,
     pub confidence: f64,
     pub sources: usize,
+    #[serde(default)]
+    pub platforms: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ProfileLink {
+    pub from: String,
+    pub to: String,
+    pub via: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ProfileCluster {
+    pub id: usize,
+    pub confidence: f64,
+    pub accounts: Vec<String>,
+    pub links: Vec<ProfileLink>,
+    pub profile: Profile,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -79,6 +98,12 @@ pub struct Profile {
     pub emails: Vec<ProfileAttribute>,
     pub birthdays: Vec<ProfileAttribute>,
     pub usernames: Vec<ProfileAttribute>,
+    pub organizations: Vec<ProfileAttribute>,
+    pub websites: Vec<ProfileAttribute>,
+    pub abouts: Vec<ProfileAttribute>,
+    pub external_links: Vec<ProfileAttribute>,
+    #[serde(default)]
+    pub clusters: Vec<ProfileCluster>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

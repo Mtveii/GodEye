@@ -94,10 +94,9 @@ async fn collect_index(
         None => return out,
     };
     let doc = Html::parse_document(&html);
-    let body = Selector::parse("body").unwrap();
-    let text = doc
-        .select(&body)
-        .next()
+    let text = Selector::parse("body")
+        .ok()
+        .and_then(|body| doc.select(&body).next())
         .map(|node| node.text().collect::<Vec<_>>().join(" "))
         .unwrap_or_default();
     let snippet: String = text.chars().take(600).collect();
@@ -231,7 +230,9 @@ fn select_text(doc: &Html, selector: &str) -> String {
 }
 
 fn meta(doc: &Html, key: &str, value: &str) -> String {
-    let selector = Selector::parse("meta").unwrap();
+    let Ok(selector) = Selector::parse("meta") else {
+        return String::new();
+    };
     for node in doc.select(&selector) {
         if node.value().attr(key) == Some(value) {
             return node.value().attr("content").unwrap_or_default().to_string();
@@ -241,7 +242,9 @@ fn meta(doc: &Html, key: &str, value: &str) -> String {
 }
 
 fn dates(doc: &Html) -> Vec<String> {
-    let selector = Selector::parse("time[datetime]").unwrap();
+    let Ok(selector) = Selector::parse("time[datetime]") else {
+        return Vec::new();
+    };
     let mut found: Vec<String> = doc
         .select(&selector)
         .filter_map(|node| node.value().attr("datetime").map(str::to_string))

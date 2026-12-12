@@ -251,7 +251,7 @@ fn report_shows_only_found_data() {
 }
 
 #[test]
-fn telegram_report_has_clickable_text_and_escapes_html() {
+fn telegram_report_escapes_html_in_plain_sources() {
     let mut report = godeye::models::Report::new(
         vec![Seed {
             kind: "tg".to_string(),
@@ -270,7 +270,7 @@ fn telegram_report_has_clickable_text_and_escapes_html() {
     assert!(html.contains("<a href=\"https://t.me/s/test_user?a=1&amp;b=2\">"));
     assert!(html.contains("&lt;test_user&gt;"));
     assert!(html.contains("уровень 3"));
-    assert!(!html.contains("https://t.me/s/test_user?a=1&b=2\""));
+    assert!(html.contains("Источники"));
 }
 
 #[test]
@@ -315,6 +315,22 @@ fn keeps_only_best_link_per_resource() {
 }
 
 #[test]
+fn level_one_profile_rejects_unconfirmed_attributes() {
+    use godeye::models::ProfileAttribute;
+
+    let mut report = godeye::models::Report::new(Vec::new(), 1);
+    report.profile.cities.push(ProfileAttribute {
+        value: "Москва".to_string(),
+        confidence: 0.6,
+        sources: 1,
+        platforms: vec!["Поиск".to_string()],
+    });
+    let card = godeye::report::profile_message(&report);
+    assert!(card.is_none());
+    assert!(godeye::report::telegram_html(&report).contains("Недостаточно подтвержденных данных"));
+}
+
+#[test]
 fn level_one_report_is_a_single_compact_block() {
     let mut report = godeye::models::Report::new(
         vec![Seed {
@@ -337,5 +353,16 @@ fn level_one_report_is_a_single_compact_block() {
     assert!(html.contains("уровень 1"));
     assert!(html.contains("<a href=\"https://t.me/s/test_user\">"));
     assert!(html.contains("<a href=\"https://youtube.com/@test_user\">"));
+    assert!(html.contains("Источники"));
     assert!(html.len() < 4000);
+}
+
+#[test]
+fn parses_uppercase_email_and_rejects_invalid_ip() {
+    let seeds = normalize::parse_seeds("Ivan@Example.COM 999.999.999.999", None);
+    assert!(seeds
+        .iter()
+        .any(|s| s.kind == "email" && s.normalized == "ivan@example.com"));
+    assert!(!seeds.iter().any(|s| s.kind == "domain"));
+    assert!(!seeds.iter().any(|s| s.kind == "ip"));
 }

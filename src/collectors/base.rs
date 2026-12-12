@@ -1,55 +1,28 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, OnceLock},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use reqwest::Client;
 use scraper::{Html, Selector};
-use tokio::{sync::Semaphore, task::JoinSet, time::sleep};
+use tokio::{sync::Semaphore, task::JoinSet};
 
 use crate::{
     config::Config,
     models::{Finding, Seed},
-    sources::SourceSpec,
 };
 
-pub async fn fetch(client: &Client, cfg: &Config, url: &str) -> Option<String> {
-    for attempt in 0..=cfg.max_retries {
-        match client
-            .get(url)
-            .header("User-Agent", &cfg.user_agent)
-            .timeout(Duration::from_secs(cfg.request_timeout))
-            .send()
-            .await
-        {
-            Ok(response) if response.status().is_success() => {
-                return response.text().await.ok();
-            }
-            Ok(response) => {
-                tracing::debug!("fetch {} -> HTTP {}", url, response.status());
-                if attempt == cfg.max_retries {
-                    return None;
-                }
-            }
-            Err(error) if attempt == cfg.max_retries => {
-                tracing::debug!("fetch {} failed: {}", url, error);
-                return None;
-            }
-            Err(error) => {
-                tracing::debug!("fetch {} retry: {}", url, error);
-            }
-        }
-        sleep(Duration::from_millis(200 * (attempt as u64 + 1))).await;
-    }
-    None
-}
+const CACHE_TTL: Duration = Duration::from_secs(600);
+const MAX_HTTP_CACHE: usize = 2000;
+const MAX_SEARCH_CACHE: usize = 500;
 
 #[derive(Clone)]
 pub struct CachedResponse {
     pub ok: bool,
     pub body: Vec<u8>,
     pub content_type: String,
+    cached_at: Instant,
 }
 
 type HttpCache = Mutex<HashMap<String, CachedResponse>>;
@@ -62,7 +35,7 @@ fn http_cache() -> &'static HttpCache {
 pub fn cached_body(url: &str) -> Option<String> {
     let cache = http_cache().lock().ok()?;
     let response = cache.get(url)?;
-    if !response.ok {
+    if !response.ok || response.cached_at.elapsed() > CACHE_TTL {
         return None;
     }
     Some(String::from_utf8_lossy(&response.body).into_owned())
@@ -76,7 +49,9 @@ pub async fn fetch_raw(
 ) -> Option<CachedResponse> {
     if let Ok(cache) = http_cache().lock() {
         if let Some(hit) = cache.get(url) {
-            return Some(hit.clone());
+            if hit.cached_at.elapsed() <= CACHE_TTL {
+                return Some(hit.clone());
+            }
         }
     }
     let response = client
@@ -98,8 +73,15 @@ pub async fn fetch_raw(
         ok,
         body,
         content_type,
+        cached_at: Instant::now(),
     };
     if let Ok(mut cache) = http_cache().lock() {
+        if cache.len() >= MAX_HTTP_CACHE {
+            cache.retain(|_, v| v.cached_at.elapsed() <= CACHE_TTL);
+            if cache.len() >= MAX_HTTP_CACHE {
+                cache.clear();
+            }
+        }
         cache.insert(url.to_string(), cached.clone());
     }
     Some(cached)
@@ -130,7 +112,7 @@ pub async fn exists(client: &Client, cfg: &Config, url: &str) -> bool {
 }
 
 type SearchResult = (String, String);
-type SearchCache = Mutex<HashMap<String, Vec<SearchResult>>>;
+type SearchCache = Mutex<HashMap<String, (Instant, Vec<SearchResult>)>>;
 
 static SEARCH_CACHE: OnceLock<SearchCache> = OnceLock::new();
 
@@ -140,8 +122,10 @@ fn search_cache() -> &'static SearchCache {
 
 pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(String, String)> {
     if let Ok(cache) = search_cache().lock() {
-        if let Some(hit) = cache.get(query) {
-            return hit.clone();
+        if let Some((cached_at, hit)) = cache.get(query) {
+            if cached_at.elapsed() <= CACHE_TTL {
+                return hit.clone();
+            }
         }
     }
     let mut all = Vec::new();
@@ -149,7 +133,7 @@ pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(St
         "https://html.duckduckgo.com/html/?q={}",
         urlencoding::encode(query)
     );
-    if let Some(html) = fetch_once(client, cfg, &ddg, 1).await {
+    if let Some(html) = fetch_once(client, cfg, &ddg, 3).await {
         let doc = Html::parse_document(&html);
         if let Ok(selector) = Selector::parse("a.result__a") {
             for element in doc.select(&selector) {
@@ -173,7 +157,7 @@ pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(St
             "https://www.bing.com/search?q={}",
             urlencoding::encode(query)
         );
-        if let Some(html) = fetch_once(client, cfg, &bing, 1).await {
+        if let Some(html) = fetch_once(client, cfg, &bing, 3).await {
             let doc = Html::parse_document(&html);
             if let Ok(selector) = Selector::parse("li.b_algo h2 a") {
                 for element in doc.select(&selector) {
@@ -188,7 +172,13 @@ pub async fn search_links(client: &Client, cfg: &Config, query: &str) -> Vec<(St
     }
     all.truncate(10);
     if let Ok(mut cache) = search_cache().lock() {
-        cache.insert(query.to_string(), all.clone());
+        if cache.len() >= MAX_SEARCH_CACHE {
+            cache.retain(|_, (t, _)| t.elapsed() <= CACHE_TTL);
+            if cache.len() >= MAX_SEARCH_CACHE {
+                cache.clear();
+            }
+        }
+        cache.insert(query.to_string(), (Instant::now(), all.clone()));
     }
     all
 }
@@ -199,10 +189,6 @@ pub fn dork(site: &str, term: &str) -> String {
 
 pub fn term(seed: &Seed) -> &str {
     &seed.normalized
-}
-
-pub fn matches_any(source: &SourceSpec, kinds: &[String]) -> bool {
-    source.inputs.iter().any(|input| kinds.contains(input))
 }
 
 pub async fn dork_sites(
