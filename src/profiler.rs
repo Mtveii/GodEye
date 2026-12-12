@@ -262,7 +262,7 @@ fn slice_around(text: &str, start: usize, end: usize, pad: usize) -> &str {
 
 fn phone_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?:\+?7|8)[\d\s()\-]{9,14}").unwrap())
+    RE.get_or_init(|| Regex::new(r"(?:\+?7|8)[\s\-()]*\d[\d\s\-()]{8,15}").unwrap())
 }
 
 fn email_re() -> &'static Regex {
