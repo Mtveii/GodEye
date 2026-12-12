@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use reqwest::{header::CONTENT_TYPE, Client};
 use scraper::{Html, Selector};
@@ -55,16 +55,48 @@ pub fn is_not_found_page(html: &str) -> bool {
     short.len() < 1000 && has_any(&short, BODY_SIGNALS)
 }
 
-async fn verify_one(client: &Client, cfg: &Config, finding: Finding) -> Option<Finding> {
+fn meta_content(document: &Html, key: &str, value: &str) -> String {
+    Selector::parse("meta")
+        .ok()
+        .and_then(|selector| {
+            document
+                .select(&selector)
+                .find(|node| node.value().attr(key) == Some(value))
+        })
+        .and_then(|node| node.value().attr("content").map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn parsed_info(html: &str) -> String {
+    let document = Html::parse_document(html);
+    let title = Selector::parse("title")
+        .ok()
+        .and_then(|selector| document.select(&selector).next())
+        .map(|node| node.text().collect::<String>().trim().to_string())
+        .unwrap_or_default();
+    let mut description = meta_content(&document, "name", "description");
+    if description.is_empty() {
+        description = meta_content(&document, "property", "og:description");
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for part in [title, description] {
+        if !part.is_empty() && !parts.contains(&part) {
+            parts.push(part);
+        }
+    }
+    parts.join(" — ")
+}
+
+async fn verify_url(client: &Client, cfg: &Config, url: &str) -> Option<(bool, String)> {
     let response = client
-        .get(&finding.url)
+        .get(url)
         .header("User-Agent", &cfg.user_agent)
-        .timeout(std::time::Duration::from_secs(8))
+        .timeout(std::time::Duration::from_secs(3))
         .send()
         .await
         .ok()?;
     if !response.status().is_success() {
-        return None;
+        return Some((false, String::new()));
     }
     let content_type = response
         .headers()
@@ -73,13 +105,13 @@ async fn verify_one(client: &Client, cfg: &Config, finding: Finding) -> Option<F
         .unwrap_or_default()
         .to_string();
     if content_type.starts_with("image/") {
-        return Some(finding);
+        return Some((true, String::new()));
     }
     let html = response.text().await.ok()?;
     if is_not_found_page(&html) {
-        return None;
+        return Some((false, String::new()));
     }
-    Some(finding)
+    Some((true, parsed_info(&html)))
 }
 
 pub async fn verify(
@@ -87,31 +119,54 @@ pub async fn verify(
     cfg: &Config,
     findings: Vec<Finding>,
 ) -> (Vec<Finding>, usize) {
-    let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent.min(12)));
+    let mut groups: HashMap<String, Vec<Finding>> = HashMap::new();
+    let mut without_url = Vec::new();
+    for finding in findings {
+        if finding.url.is_empty() {
+            without_url.push(finding);
+        } else {
+            groups.entry(finding.url.clone()).or_default().push(finding);
+        }
+    }
+    let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent.min(32)));
     let client = Arc::new(client.clone());
     let cfg = Arc::new(cfg.clone());
     let mut tasks = JoinSet::new();
-    let mut kept = Vec::new();
-    for finding in findings {
-        if finding.url.is_empty() {
-            kept.push(finding);
-            continue;
-        }
+    for url in groups.keys() {
+        let url = url.clone();
         let client = client.clone();
         let cfg = cfg.clone();
         let semaphore = semaphore.clone();
         tasks.spawn(async move {
             let _permit = semaphore.acquire().await.unwrap();
-            verify_one(&client, &cfg, finding).await
+            verify_url(&client, &cfg, &url)
+                .await
+                .map(|result| (url, result))
         });
     }
-    let mut dropped = 0usize;
+    let mut results: HashMap<String, (bool, String)> = HashMap::new();
     while let Some(result) = tasks.join_next().await {
-        match result {
-            Ok(Some(finding)) => kept.push(finding),
-            Ok(None) => dropped += 1,
-            Err(_) => dropped += 1,
+        if let Ok(Some((url, outcome))) = result {
+            results.insert(url, outcome);
         }
     }
-    (kept, dropped)
+    let mut out = without_url;
+    let mut dropped = 0usize;
+    for (url, mut findings) in groups {
+        match results.get(&url) {
+            Some((true, info)) => {
+                if !info.is_empty() {
+                    for finding in &mut findings {
+                        finding.snippet = format!("{} — {}", finding.snippet, info)
+                            .chars()
+                            .take(300)
+                            .collect();
+                    }
+                }
+                out.extend(findings);
+            }
+            _ => dropped += findings.len(),
+        }
+    }
+    (out, dropped)
 }

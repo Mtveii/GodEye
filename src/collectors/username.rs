@@ -153,7 +153,7 @@ const TRUSTED: &[&str] = &[
 ];
 
 async fn exists_fast(client: &Client, url: &str, name: &str) -> bool {
-    match client.get(url).timeout(Duration::from_secs(6)).send().await {
+    match client.get(url).timeout(Duration::from_secs(2)).send().await {
         Ok(response) if response.status().is_success() => match response.text().await {
             Ok(body) => body.to_lowercase().contains(&name.to_lowercase()),
             Err(_) => false,
@@ -182,6 +182,9 @@ pub async fn run(
     let mut tasks = JoinSet::new();
     for name in names {
         for (platform, pattern) in SITES {
+            if cfg.search_level == 1 && !TRUSTED.contains(platform) {
+                continue;
+            }
             let name = name.clone();
             let url = pattern.replace("{}", &name);
             let client = client.clone();

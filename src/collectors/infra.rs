@@ -26,7 +26,7 @@ pub async fn run(
     let mut out = Vec::new();
     for seed in seeds.iter().filter(|s| s.kind == "domain") {
         let url = format!("https://rdap.org/domain/{}", seed.normalized);
-        if let Some(body) = base::fetch(client, cfg, &url).await {
+        if let Some(body) = base::fetch_once(client, cfg, &url, 4).await {
             let snippet: String = body.chars().take(400).collect();
             let mut finding = Finding::new("rdap", "infra")
                 .with_identifier("domain", &seed.normalized)
@@ -36,7 +36,7 @@ pub async fn run(
             out.push(finding);
         }
         let crt = format!("https://crt.sh/?q=%25.{}&output=json", seed.normalized);
-        if let Some(body) = base::fetch(client, cfg, &crt).await {
+        if let Some(body) = base::fetch_once(client, cfg, &crt, 4).await {
             let mut finding = Finding::new("crtsh", "infra")
                 .with_identifier("domain", &seed.normalized)
                 .with_url(&crt, &format!("certificates: {}", body.len()));
@@ -47,7 +47,7 @@ pub async fn run(
     }
     for seed in seeds.iter().filter(|s| s.kind == "ip") {
         let url = format!("https://ipinfo.io/{}/json", seed.normalized);
-        if let Some(body) = base::fetch(client, cfg, &url).await {
+        if let Some(body) = base::fetch_once(client, cfg, &url, 4).await {
             let mut finding = Finding::new("ipinfo", "infra")
                 .with_identifier("ip", &seed.normalized)
                 .with_url(&url, &body);

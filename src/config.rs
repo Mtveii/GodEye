@@ -12,6 +12,7 @@ pub struct Config {
     pub face_match_enabled: bool,
     pub face_match_threshold: u32,
     pub max_registry_dorks: usize,
+    pub scan_timeout_secs: u64,
     pub search_level: u8,
     pub tor_enabled: bool,
     pub tor_proxy: Option<String>,
@@ -58,9 +59,10 @@ impl Config {
                 }
             })
             .collect();
-        let max_concurrent = parse_or("MAX_CONCURRENT", 8, &mut errors);
-        let request_timeout = parse_or("REQUEST_TIMEOUT", 15, &mut errors);
-        let max_retries = parse_or("MAX_RETRIES", 2, &mut errors);
+        let max_concurrent = parse_or("MAX_CONCURRENT", 32, &mut errors);
+        let request_timeout = parse_or("REQUEST_TIMEOUT", 8, &mut errors);
+        let max_retries = parse_or("MAX_RETRIES", 1, &mut errors);
+        let scan_timeout_secs = parse_or("SCAN_TIMEOUT_SECS", 90, &mut errors);
         let face_match_threshold = parse_or("FACE_MATCH_THRESHOLD", 8, &mut errors);
         let max_registry_dorks = parse_or("MAX_REGISTRY_DORKS", 100, &mut errors);
         let search_level = parse_or("SEARCH_LEVEL", 2, &mut errors);
@@ -82,6 +84,7 @@ impl Config {
             face_match_enabled,
             face_match_threshold,
             max_registry_dorks,
+            scan_timeout_secs,
             search_level,
             tor_enabled,
             tor_proxy,
@@ -96,12 +99,16 @@ impl Config {
             bail!("{}", error);
         }
         ensure!(
-            (1..=64).contains(&self.max_concurrent),
-            "MAX_CONCURRENT должен быть 1..=64"
+            (1..=128).contains(&self.max_concurrent),
+            "MAX_CONCURRENT должен быть 1..=128"
         );
         ensure!(
-            (1..=300).contains(&self.request_timeout),
-            "REQUEST_TIMEOUT должен быть 1..=300"
+            (1..=60).contains(&self.request_timeout),
+            "REQUEST_TIMEOUT должен быть 1..=60"
+        );
+        ensure!(
+            (10..=600).contains(&self.scan_timeout_secs),
+            "SCAN_TIMEOUT_SECS должен быть 10..=600"
         );
         ensure!(self.max_retries <= 10, "MAX_RETRIES слишком велик");
         ensure!(

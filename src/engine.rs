@@ -1,7 +1,11 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use reqwest::Client;
-use tokio::{sync::Semaphore, task::JoinSet};
+use tokio::{sync::Semaphore, task::JoinSet, time::timeout};
 
 use crate::{
     collectors,
@@ -15,10 +19,37 @@ use crate::{
 
 pub fn min_confidence(level: u8) -> f64 {
     match level {
-        1 => 0.75,
-        2 => 0.35,
-        _ => 0.05,
+        1 => 0.85,
+        2 => 0.5,
+        _ => 0.1,
     }
+}
+
+pub fn dedupe_by_resource(findings: Vec<Finding>) -> Vec<Finding> {
+    let mut best: HashMap<String, Finding> = HashMap::new();
+    for finding in findings {
+        let resource = if finding.platform.is_empty()
+            || ["search", "phone hint", "registration hint"].contains(&finding.platform.as_str())
+        {
+            finding.source_id.clone()
+        } else {
+            finding.platform.to_lowercase()
+        };
+        let replace = best
+            .get(&resource)
+            .map(|current| finding.confidence > current.confidence)
+            .unwrap_or(true);
+        if replace {
+            best.insert(resource, finding);
+        }
+    }
+    let mut out: Vec<Finding> = best.into_values().collect();
+    out.sort_by(|a, b| {
+        b.confidence
+            .partial_cmp(&a.confidence)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
 }
 
 pub async fn scan(
@@ -29,6 +60,7 @@ pub async fn scan(
     reference: Option<Vec<u8>>,
     level: u8,
 ) -> Report {
+    let started = Instant::now();
     let kinds: Vec<String> = seeds.iter().map(|s| s.kind.clone()).collect();
     let mut report = Report::new(seeds.clone(), level);
     let mut available: Vec<SourceSpec> = Vec::new();
@@ -48,83 +80,116 @@ pub async fn scan(
             .push(source.clone());
         available.push(source);
     }
-    let cfg = Arc::new(cfg.clone());
+
+    let mut scan_cfg = cfg.clone();
+    scan_cfg.search_level = level;
+    let cfg = Arc::new(scan_cfg);
     let client = Arc::new(client);
     let seeds = Arc::new(seeds);
+    let collected: Arc<Mutex<Vec<Finding>>> = Arc::new(Mutex::new(Vec::new()));
+    let errors: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     tracing::debug!("collectors: {:?}", grouped.keys().collect::<Vec<_>>());
-    let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent));
-    let mut tasks = JoinSet::new();
-    for (collector, group) in grouped {
-        let cfg = cfg.clone();
-        let client = client.clone();
-        let seeds = seeds.clone();
-        let semaphore = semaphore.clone();
-        tasks.spawn(async move {
-            let _permit = semaphore.acquire().await.unwrap();
-            collectors::dispatch(&collector, &client, &cfg, &group, &seeds).await
-        });
-    }
-    while let Some(result) = tasks.join_next().await {
-        match result {
-            Ok(findings) => report.findings.extend(findings),
-            Err(error) => report.warnings.push(format!("collector error: {}", error)),
-        }
-    }
-    report
-        .findings
-        .extend(collectors::registry::run(&client, &cfg, &available, &seeds, level).await);
 
-    if cfg.face_match_enabled {
-        match reference.as_deref() {
-            None => report
-                .warnings
-                .push("FACE_MATCH_ENABLED включён, но эталонное фото не прислано".to_string()),
-            Some(reference) => {
-                let mut urls: Vec<String> = Vec::new();
-                for finding in &report.findings {
-                    if finding.platform == "Gravatar" && finding.url.starts_with("http") {
-                        urls.push(finding.url.clone());
-                    }
-                    if finding.source_id == "tme_avatar" && finding.url.starts_with("http") {
-                        urls.push(finding.url.clone());
-                    }
-                    if finding.platform == "GitHub" {
-                        if let Some(name) =
-                            finding.identifiers.get("username").and_then(|v| v.first())
-                        {
-                            urls.push(format!("https://github.com/{}.png", name));
-                        }
-                    }
+    let collection = async {
+        let semaphore = Arc::new(Semaphore::new(cfg.max_concurrent));
+        let mut tasks = JoinSet::new();
+        for (collector, group) in grouped {
+            let cfg = cfg.clone();
+            let client = client.clone();
+            let seeds = seeds.clone();
+            let semaphore = semaphore.clone();
+            let collected = collected.clone();
+            tasks.spawn(async move {
+                let _permit = semaphore.acquire().await.unwrap();
+                let findings =
+                    collectors::dispatch(&collector, &client, &cfg, &group, &seeds).await;
+                if let Ok(mut guard) = collected.lock() {
+                    guard.extend(findings);
                 }
-                urls.sort();
-                urls.dedup();
-                for url in urls.into_iter().take(12) {
-                    if let Some(bytes) = collectors::base::fetch_bytes(&client, &cfg, &url).await {
-                        if face::is_match(reference, &bytes, cfg.face_match_threshold) {
-                            let mut finding = Finding::new("face_match", "image")
-                                .with_identifier("photo_sha256", &normalize::sha256_hex(reference));
-                            finding.platform = "face match".to_string();
-                            finding.url = url;
-                            finding.snippet =
-                                "Аватар совпал с эталонным фото по perceptual hash".to_string();
-                            finding.confidence = 0.9;
-                            report.findings.push(finding);
-                        }
-                    }
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            if let Err(error) = result {
+                if let Ok(mut guard) = errors.lock() {
+                    guard.push(format!("collector error: {}", error));
                 }
             }
         }
-    }
+        let registry = collectors::registry::run(&client, &cfg, &available, &seeds, level).await;
+        if let Ok(mut guard) = collected.lock() {
+            guard.extend(registry);
+        }
+    };
 
-    let (verified, dropped) = verifier::verify(&client, &cfg, report.findings).await;
-    report.findings = verified;
+    if timeout(Duration::from_secs(cfg.scan_timeout_secs), collection)
+        .await
+        .is_err()
+    {
+        report
+            .warnings
+            .push("превышен лимит времени: часть источников не опрошена".to_string());
+    }
+    if let Ok(guard) = errors.lock() {
+        report.warnings.extend(guard.iter().cloned());
+    }
+    let mut findings = collected
+        .lock()
+        .map(|mut guard| std::mem::take(&mut *guard))
+        .unwrap_or_default();
+
+    let minimum = min_confidence(level);
+    findings.retain(|finding| finding.confidence >= minimum);
+
+    let (verified, dropped) = verifier::verify(&client, &cfg, findings).await;
     if dropped > 0 {
         report.warnings.push(format!(
             "Отброшено нерабочих или «не найдено» ссылок: {}",
             dropped
         ));
     }
-    let minimum = min_confidence(level);
+    report.findings = verified;
+
+    if cfg.face_match_enabled {
+        if let Some(reference) = reference.as_deref() {
+            let mut urls: Vec<String> = Vec::new();
+            for finding in &report.findings {
+                if finding.platform == "Gravatar" && finding.url.starts_with("http") {
+                    urls.push(finding.url.clone());
+                }
+                if finding.source_id == "tme_avatar" && finding.url.starts_with("http") {
+                    urls.push(finding.url.clone());
+                }
+                if finding.platform == "GitHub" {
+                    if let Some(name) = finding.identifiers.get("username").and_then(|v| v.first())
+                    {
+                        urls.push(format!("https://github.com/{}.png", name));
+                    }
+                }
+            }
+            urls.sort();
+            urls.dedup();
+            for url in urls.into_iter().take(12) {
+                if let Some(bytes) = collectors::base::fetch_bytes(&client, &cfg, &url).await {
+                    if face::is_match(reference, &bytes, cfg.face_match_threshold) {
+                        let mut finding = Finding::new("face_match", "image")
+                            .with_identifier("photo_sha256", &normalize::sha256_hex(reference));
+                        finding.platform = "face match".to_string();
+                        finding.url = url;
+                        finding.snippet =
+                            "Аватар совпал с эталонным фото по perceptual hash".to_string();
+                        finding.confidence = 0.9;
+                        report.findings.push(finding);
+                    }
+                }
+            }
+        } else {
+            report
+                .warnings
+                .push("FACE_MATCH_ENABLED включён, но эталонное фото не прислано".to_string());
+        }
+    }
+
+    report.findings = dedupe_by_resource(report.findings);
     report
         .findings
         .retain(|finding| finding.confidence >= minimum);
@@ -139,6 +204,9 @@ pub async fn scan(
             "Найдено мало пересекающихся идентификаторов: проверьте источники вручную".to_string(),
         );
     }
+    report
+        .warnings
+        .push(format!("время сканирования: {:?}", started.elapsed()));
     report
 }
 

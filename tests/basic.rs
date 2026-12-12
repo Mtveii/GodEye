@@ -288,10 +288,54 @@ fn detects_not_found_pages() {
 
 #[test]
 fn search_levels_change_confidence_threshold() {
-    assert_eq!(godeye::engine::min_confidence(1), 0.75);
-    assert_eq!(godeye::engine::min_confidence(2), 0.35);
-    assert_eq!(godeye::engine::min_confidence(3), 0.05);
+    assert_eq!(godeye::engine::min_confidence(1), 0.85);
+    assert_eq!(godeye::engine::min_confidence(2), 0.5);
+    assert_eq!(godeye::engine::min_confidence(3), 0.1);
     let mut cfg = config();
     cfg.search_level = 4;
     assert!(cfg.validate().is_err());
+}
+
+#[test]
+fn keeps_only_best_link_per_resource() {
+    let mut first = Finding::new("youtube_a", "social").with_url("https://youtube.com/@one", "one");
+    first.platform = "YouTube".to_string();
+    first.confidence = 0.9;
+    let mut second =
+        Finding::new("youtube_b", "social").with_url("https://youtube.com/@two", "two");
+    second.platform = "YouTube".to_string();
+    second.confidence = 0.5;
+    let mut other = Finding::new("vk", "social").with_url("https://vk.com/id1", "vk");
+    other.platform = "VK".to_string();
+    other.confidence = 0.8;
+    let out = godeye::engine::dedupe_by_resource(vec![first, second, other]);
+    assert_eq!(out.len(), 2);
+    assert_eq!(out[0].url, "https://youtube.com/@one");
+    assert!(out.iter().all(|finding| finding.confidence >= 0.8));
+}
+
+#[test]
+fn level_one_report_is_a_single_compact_block() {
+    let mut report = godeye::models::Report::new(
+        vec![Seed {
+            kind: "tg".to_string(),
+            value: "test_user".to_string(),
+            normalized: "test_user".to_string(),
+        }],
+        1,
+    );
+    let mut first = Finding::new("tme_public_preview", "telegram")
+        .with_url("https://t.me/s/test_user", "Telegram: @test_user");
+    first.confidence = 0.9;
+    report.findings.push(first);
+    let mut description = Finding::new("site_youtube", "username")
+        .with_url("https://youtube.com/@test_user", "YouTube: channel");
+    description.confidence = 0.9;
+    description.platform = "YouTube".to_string();
+    report.findings.push(description);
+    let html = godeye::report::telegram_html(&report);
+    assert!(html.contains("уровень 1"));
+    assert!(html.contains("<a href=\"https://t.me/s/test_user\">"));
+    assert!(html.contains("<a href=\"https://youtube.com/@test_user\">"));
+    assert!(html.len() < 4000);
 }

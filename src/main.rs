@@ -93,9 +93,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let mut offset = 0i64;
-    let mut awaiting: HashMap<i64, Option<Vec<u8>>> = HashMap::new();
-    let mut last_report: HashMap<i64, String> = HashMap::new();
-    let mut levels: HashMap<i64, u8> = HashMap::new();
+    let mut state = BotState::default();
     info!("GodEye запущен");
 
     while !shutdown.load(Ordering::SeqCst) {
@@ -130,15 +128,7 @@ async fn main() -> anyhow::Result<()> {
             }
             let callback = &update["callback_query"];
             if !callback.is_null() {
-                handle_callback(
-                    &client,
-                    &cfg,
-                    callback,
-                    &mut awaiting,
-                    &mut last_report,
-                    &levels,
-                )
-                .await;
+                handle_callback(&client, &cfg, &sources, callback, &mut state).await;
                 continue;
             }
             let message = &update["message"];
@@ -179,8 +169,9 @@ async fn main() -> anyhow::Result<()> {
                 continue;
             }
             if text.starts_with("/purge") {
-                awaiting.remove(&chat_id);
-                last_report.remove(&chat_id);
+                state.awaiting.remove(&chat_id);
+                state.last_report.remove(&chat_id);
+                state.last_seeds.remove(&chat_id);
                 send_message(&client, &cfg, chat_id, "Состояние очищено").await;
                 info!("purge: chat_id={}", chat_id);
                 continue;
@@ -188,7 +179,7 @@ async fn main() -> anyhow::Result<()> {
             if let Some(value) = text.strip_prefix("/level") {
                 let level = value.trim().parse::<u8>().unwrap_or(0);
                 if (1..=3).contains(&level) {
-                    levels.insert(chat_id, level);
+                    state.levels.insert(chat_id, level);
                     send_message(
                         &client,
                         &cfg,
@@ -202,7 +193,7 @@ async fn main() -> anyhow::Result<()> {
                 continue;
             }
             if text.starts_with("/report") {
-                if let Some(cached) = last_report.get(&chat_id) {
+                if let Some(cached) = state.last_report.get(&chat_id) {
                     for chunk in chunks(cached, 3500) {
                         send_message(&client, &cfg, chat_id, &chunk).await;
                     }
@@ -214,7 +205,7 @@ async fn main() -> anyhow::Result<()> {
             if let Some(args) = text.strip_prefix("/scan") {
                 let args = args.trim();
                 if args.is_empty() {
-                    awaiting.insert(chat_id, photo);
+                    state.awaiting.insert(chat_id, photo);
                     send_message(
                         &client,
                         &cfg,
@@ -231,15 +222,21 @@ async fn main() -> anyhow::Result<()> {
                         photo,
                         &mut ScanSession {
                             chat_id,
-                            level: levels.get(&chat_id).copied().unwrap_or(cfg.search_level),
-                            last_report: &mut last_report,
+                            level: state
+                                .levels
+                                .get(&chat_id)
+                                .copied()
+                                .unwrap_or(cfg.search_level),
+                            last_report: &mut state.last_report,
+                            last_seeds: &mut state.last_seeds,
+                            ask_accuracy: true,
                         },
                     )
                     .await;
                 }
                 continue;
             }
-            if let Some(stored_photo) = awaiting.remove(&chat_id) {
+            if let Some(stored_photo) = state.awaiting.remove(&chat_id) {
                 let chosen = photo.or(stored_photo);
                 run_scan(
                     &client,
@@ -249,15 +246,21 @@ async fn main() -> anyhow::Result<()> {
                     chosen,
                     &mut ScanSession {
                         chat_id,
-                        level: levels.get(&chat_id).copied().unwrap_or(cfg.search_level),
-                        last_report: &mut last_report,
+                        level: state
+                            .levels
+                            .get(&chat_id)
+                            .copied()
+                            .unwrap_or(cfg.search_level),
+                        last_report: &mut state.last_report,
+                        last_seeds: &mut state.last_seeds,
+                        ask_accuracy: true,
                     },
                 )
                 .await;
                 continue;
             }
             if photo.is_some() {
-                awaiting.insert(chat_id, photo);
+                state.awaiting.insert(chat_id, photo);
                 send_message(
                     &client,
                     &cfg,
@@ -321,6 +324,35 @@ fn menu_keyboard() -> Value {
     })
 }
 
+fn accuracy_keyboard(level: u8) -> Value {
+    let mark = |value: u8| {
+        if value == level {
+            format!("[{}]", value)
+        } else {
+            value.to_string()
+        }
+    };
+    json!({
+        "inline_keyboard": [[
+            {"text": mark(1), "callback_data": "acc_1"},
+            {"text": mark(2), "callback_data": "acc_2"},
+            {"text": mark(3), "callback_data": "acc_3"}
+        ]]
+    })
+}
+
+async fn send_accuracy_prompt(client: &Client, cfg: &Config, chat_id: i64, level: u8) {
+    let url = format!("https://api.telegram.org/bot{}/sendMessage", cfg.bot_token);
+    let body = json!({
+        "chat_id": chat_id,
+        "text": format!("Точность поиска? Сейчас: уровень {}", level),
+        "reply_markup": accuracy_keyboard(level)
+    });
+    if let Err(error) = client.post(&url).json(&body).send().await {
+        log_error(cfg, "sendAccuracyPrompt", &error);
+    }
+}
+
 async fn send_menu(client: &Client, cfg: &Config, chat_id: i64, text: &str) {
     let url = format!("https://api.telegram.org/bot{}/sendMessage", cfg.bot_token);
     let body = json!({
@@ -347,10 +379,9 @@ async fn answer_callback(client: &Client, cfg: &Config, callback_id: &str) {
 async fn handle_callback(
     client: &Client,
     cfg: &Config,
+    sources: &[SourceSpec],
     callback: &Value,
-    awaiting: &mut HashMap<i64, Option<Vec<u8>>>,
-    last_report: &mut HashMap<i64, String>,
-    levels: &HashMap<i64, u8>,
+    state: &mut BotState,
 ) {
     let callback_id = callback["id"].as_str().unwrap_or("").to_string();
     if callback_id.is_empty() {
@@ -365,11 +396,15 @@ async fn handle_callback(
     }
     match data {
         "menu_scan" => {
-            awaiting.insert(chat_id, None);
+            state.awaiting.insert(chat_id, None);
             send_message(client, cfg, chat_id, "Жду сиды: номер, @ник, email или имя").await;
         }
         "menu_level" => {
-            let level = levels.get(&chat_id).copied().unwrap_or(cfg.search_level);
+            let level = state
+                .levels
+                .get(&chat_id)
+                .copied()
+                .unwrap_or(cfg.search_level);
             send_message(
                 client,
                 cfg,
@@ -379,7 +414,7 @@ async fn handle_callback(
             .await;
         }
         "menu_report" => {
-            if let Some(cached) = last_report.get(&chat_id) {
+            if let Some(cached) = state.last_report.get(&chat_id) {
                 for chunk in chunks(cached, 3500) {
                     send_message(client, cfg, chat_id, &chunk).await;
                 }
@@ -388,14 +423,45 @@ async fn handle_callback(
             }
         }
         "menu_purge" => {
-            awaiting.remove(&chat_id);
-            last_report.remove(&chat_id);
+            state.awaiting.remove(&chat_id);
+            state.last_report.remove(&chat_id);
+            state.last_seeds.remove(&chat_id);
             send_message(client, cfg, chat_id, "Состояние очищено").await;
         }
         "menu_help" => {
             send_message(client, cfg, chat_id, HELP).await;
         }
-        _ => {}
+        _ => {
+            if let Some(level) = data.strip_prefix("acc_").and_then(|v| v.parse::<u8>().ok()) {
+                if (1..=3).contains(&level) {
+                    state.levels.insert(chat_id, level);
+                    send_message(
+                        client,
+                        cfg,
+                        chat_id,
+                        &format!("Точность: уровень {}", level),
+                    )
+                    .await;
+                    if let Some((text, photo)) = state.last_seeds.get(&chat_id).cloned() {
+                        run_scan(
+                            client,
+                            cfg,
+                            sources,
+                            &text,
+                            photo,
+                            &mut ScanSession {
+                                chat_id,
+                                level,
+                                last_report: &mut state.last_report,
+                                last_seeds: &mut state.last_seeds,
+                                ask_accuracy: false,
+                            },
+                        )
+                        .await;
+                    }
+                }
+            }
+        }
     }
     answer_callback(client, cfg, &callback_id).await;
 }
@@ -408,10 +474,20 @@ fn log_error(cfg: &Config, context: &str, error: &dyn std::fmt::Display) {
     );
 }
 
+#[derive(Default)]
+struct BotState {
+    awaiting: HashMap<i64, Option<Vec<u8>>>,
+    last_report: HashMap<i64, String>,
+    levels: HashMap<i64, u8>,
+    last_seeds: HashMap<i64, (String, Option<Vec<u8>>)>,
+}
+
 struct ScanSession<'a> {
     chat_id: i64,
     level: u8,
+    ask_accuracy: bool,
     last_report: &'a mut HashMap<i64, String>,
+    last_seeds: &'a mut HashMap<i64, (String, Option<Vec<u8>>)>,
 }
 
 async fn run_scan(
@@ -424,6 +500,9 @@ async fn run_scan(
 ) {
     let chat_id = session.chat_id;
     let level = session.level;
+    session
+        .last_seeds
+        .insert(chat_id, (text.to_string(), photo.clone()));
     let seeds = normalize::parse_seeds(text, photo.as_deref());
     if seeds.is_empty() {
         send_message(client, cfg, chat_id, "Не распознал идентификаторы. Пример: /scan +79001234567 @user mail@example.com Иван Иванов").await;
@@ -446,10 +525,17 @@ async fn run_scan(
         result.coverage()
     );
     let html = report::telegram_html(&result);
-    for chunk in chunks(&html, 3500) {
-        send_message(client, cfg, chat_id, &chunk).await;
+    if level == 1 {
+        send_message(client, cfg, chat_id, &html).await;
+    } else {
+        for chunk in chunks(&html, 3500) {
+            send_message(client, cfg, chat_id, &chunk).await;
+        }
     }
     session.last_report.insert(chat_id, html);
+    if session.ask_accuracy {
+        send_accuracy_prompt(client, cfg, chat_id, level).await;
+    }
     let json = result.to_json();
     send_document(
         client,

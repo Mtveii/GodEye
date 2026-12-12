@@ -72,7 +72,57 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+fn level_one_html(report: &Report) -> String {
+    let mut out = String::new();
+    out.push_str("<b>GodEye</b> | уровень 1 | проверенная информация\n");
+    out.push_str(&format!(
+        "Сиды: {}\n\n",
+        escape_html(
+            &report
+                .seeds
+                .iter()
+                .map(|seed| format!("{} {}", seed.kind, seed.value))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    ));
+    if report.findings.is_empty() {
+        out.push_str("Достоверной информации не найдено.\n");
+        return out;
+    }
+    for finding in &report.findings {
+        let label = if finding.platform.is_empty() {
+            &finding.source_id
+        } else {
+            &finding.platform
+        };
+        let snippet: String = finding.snippet.chars().take(90).collect();
+        let line = if finding.url.is_empty() {
+            format!(
+                "- <b>{}</b>: {}\n",
+                escape_html(label),
+                escape_html(&snippet)
+            )
+        } else {
+            format!(
+                "- <a href=\"{}\"><b>{}</b></a>: {}\n",
+                escape_html(&finding.url),
+                escape_html(label),
+                escape_html(&snippet)
+            )
+        };
+        if out.len() + line.len() > 3800 {
+            break;
+        }
+        out.push_str(&line);
+    }
+    out
+}
+
 pub fn telegram_html(report: &Report) -> String {
+    if report.level == 1 {
+        return level_one_html(report);
+    }
     let mut out = String::new();
     out.push_str(&format!(
         "<b>GodEye</b> | уровень {} | находок: {}\n",
