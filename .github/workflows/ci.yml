@@ -10,20 +10,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  check-fontconfig:
-    name: system deps (fontconfig)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install pkg-config and fontconfig headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
-      - name: Verify fontconfig.pc
-        run: |
-          test -f /usr/lib/x86_64-linux-gnu/pkgconfig/fontconfig.pc
-          pkg-config --exists fontconfig
-          echo "fontconfig $(pkg-config --modversion fontconfig)"
-
   lint:
     name: fmt + clippy
     runs-on: ubuntu-latest
@@ -33,10 +19,6 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Install pkg-config and fontconfig headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
 
@@ -47,12 +29,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install pkg-config and fontconfig headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
-      - name: Verify fonts before compiling
-        run: pkg-config --exists fontconfig
       - run: cargo test --locked --all-targets
 
   build:
@@ -62,12 +38,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install pkg-config and fontconfig headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
       - run: cargo build --release --locked
-      - run: cargo run --quiet -- --check
+      - run: ./target/release/godeye --check
 
   docker:
     name: dockerfile check

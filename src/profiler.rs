@@ -372,13 +372,21 @@ fn extract_emails(text: &str) -> Vec<String> {
 fn valid_birthday(raw: &str) -> bool {
     let parsed = if let Some((d, rest)) = raw.split_once('.') {
         let mut it = rest.split('.');
-        match (d.parse::<u32>(), it.next().and_then(|m| m.parse::<u32>().ok()), it.next().and_then(|y| y.parse::<i32>().ok())) {
+        match (
+            d.parse::<u32>(),
+            it.next().and_then(|m| m.parse::<u32>().ok()),
+            it.next().and_then(|y| y.parse::<i32>().ok()),
+        ) {
             (Ok(day), Some(month), Some(year)) => NaiveDate::from_ymd_opt(year, month, day),
             _ => None,
         }
     } else {
         let mut it = raw.split('-');
-        match (it.next().and_then(|y| y.parse::<i32>().ok()), it.next().and_then(|m| m.parse::<u32>().ok()), it.next().and_then(|d| d.parse::<u32>().ok())) {
+        match (
+            it.next().and_then(|y| y.parse::<i32>().ok()),
+            it.next().and_then(|m| m.parse::<u32>().ok()),
+            it.next().and_then(|d| d.parse::<u32>().ok()),
+        ) {
             (Some(year), Some(month), Some(day)) => NaiveDate::from_ymd_opt(year, month, day),
             _ => None,
         }

@@ -476,8 +476,10 @@ async fn handle_callback(
                         let sources = sources.clone();
                         let state = state.clone();
                         tokio::spawn(async move {
-                            run_scan(&client, &cfg, &sources, &text, photo, chat_id, level, &state)
-                                .await;
+                            run_scan(
+                                &client, &cfg, &sources, &text, photo, chat_id, level, &state,
+                            )
+                            .await;
                         });
                     } else {
                         send_message(
